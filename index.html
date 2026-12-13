@@ -1,0 +1,1900 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <title>TalkCompanion — Live Bible Talk Notetaker</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #101113;
+      --surface-elev: #181A1F;
+      --border: #252830;
+      --ink: #DFDAD0;
+      --muted: #8E8A82;
+      --amber: #D4A359;
+      --amber-dim: #2E2416;
+      --green: #5D9E7A;
+      --green-dim: #15281E;
+      --red: #C96868;
+      --red-dim: #2D1818;
+      --radius: 14px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      min-height: 100%;
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      padding: env(safe-area-inset-top, 10px) 14px env(safe-area-inset-bottom, 14px) 14px;
+      position: relative;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 0 10px 0;
+      border-bottom: 1px solid #16181D;
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .rec-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+      transition: background 0.2s ease;
+    }
+
+    .rec-dot.active {
+      background: var(--red);
+      box-shadow: 0 0 8px rgba(201, 104, 104, 0.7);
+      animation: pulse 1.6s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    .timer {
+      font-variant-numeric: tabular-nums;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: 0.3px;
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .pill-btn.hybrid {
+      color: var(--green);
+      border-color: #2A4A38;
+      background: var(--green-dim);
+    }
+
+    .pill-btn.primary {
+      background: var(--amber-dim);
+      border-color: var(--amber);
+      color: var(--amber);
+      padding: 6px 13px;
+      font-size: 12px;
+    }
+
+    .pill-btn.danger {
+      background: var(--red-dim);
+      border-color: var(--red);
+      color: var(--red);
+      padding: 6px 13px;
+      font-size: 12px;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Mode Tabs */
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 10px 0 8px 0;
+    }
+
+    .tab-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .tab-btn.active {
+      background: var(--amber-dim);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    /* Title & Source Controls */
+    .talk-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 4px 0 8px 0;
+    }
+
+    .talk-title-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid transparent;
+      color: var(--ink);
+      font-size: 17px;
+      font-weight: 600;
+      padding: 4px 0;
+      outline: none;
+      width: 100%;
+    }
+
+    .talk-title-input:focus {
+      border-bottom-color: var(--amber);
+    }
+
+    .source-bar {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .source-chip {
+      flex: 1;
+      min-width: 110px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .source-chip.selected {
+      background: var(--amber-dim);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    .lang-select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 6px 8px;
+      font-size: 12px;
+      outline: none;
+    }
+
+    /* Manual test bar */
+    .manual-bar {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .manual-input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .manual-input:focus {
+      border-color: var(--amber);
+    }
+
+    .manual-send {
+      background: var(--surface-elev);
+      border: 1px solid var(--border);
+      color: var(--amber);
+      border-radius: 10px;
+      padding: 0 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Main Scroll Area */
+    .feed-area {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-bottom: 12px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 14px;
+    }
+
+    .card.synced {
+      border-color: #2A4A38;
+    }
+
+    .section-title {
+      color: var(--amber);
+      font-size: 14px;
+      font-weight: 600;
+      margin: 0 0 8px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .point-item {
+      margin-bottom: 9px;
+    }
+
+    .point-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .point-line {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--ink);
+    }
+
+    .point-bullet {
+      color: var(--muted);
+      font-size: 13px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .point-bullet.star {
+      color: var(--amber);
+    }
+
+    /* Inline NWT Verse Card */
+    .verse-card {
+      margin: 6px 0 2px 16px;
+      background: #050506;
+      border: 1px solid var(--amber-dim);
+      border-left: 3px solid var(--amber);
+      border-radius: 9px;
+      padding: 8px 10px;
+    }
+
+    .verse-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .verse-ref {
+      color: var(--amber);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .verse-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+    }
+
+    .wol-link {
+      color: var(--green);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .verse-toggle {
+      color: var(--muted);
+      background: none;
+      border: none;
+      font-size: 11px;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .verse-body {
+      margin-top: 5px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: #CFCAC0;
+    }
+
+    .verse-body.hidden {
+      display: none;
+    }
+
+    /* Live Whisper Caption */
+    .hearing-line {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 5px 2px;
+      min-height: 22px;
+    }
+
+    /* Discreet Bottom "Lost Me" Button */
+    .lost-me-btn {
+      width: 100%;
+      min-height: 62px;
+      background: var(--surface-elev);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      color: var(--ink);
+      transition: transform 0.08s ease, border-color 0.2s ease;
+      margin-top: 2px;
+    }
+
+    .lost-me-btn:active {
+      transform: scale(0.985);
+      border-color: var(--amber);
+    }
+
+    .lost-me-btn.flash {
+      border-color: var(--amber);
+    }
+
+    .lost-me-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+    }
+
+    .lost-me-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--ink);
+      display: block;
+    }
+
+    .lost-me-sub {
+      font-size: 11px;
+      color: var(--muted);
+      display: block;
+      margin-top: 1px;
+    }
+
+    .saved-badge {
+      background: #000;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .saved-badge.has-items {
+      background: var(--amber-dim);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    /* Review Screen Controls */
+    .review-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .action-btn {
+      border-radius: 12px;
+      padding: 11px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-elev);
+      color: var(--amber);
+    }
+
+    .action-btn.solid {
+      background: var(--amber);
+      color: #000;
+      border-color: var(--amber);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .secondary-export-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .secondary-btn {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .moment-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .moment-quote {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+      margin: 0 0 8px 0;
+      font-style: italic;
+    }
+
+    .moment-recap {
+      font-size: 13px;
+      color: var(--ink);
+      line-height: 1.5;
+      margin: 0 0 6px 0;
+    }
+
+    .moment-q {
+      font-size: 12px;
+      color: var(--amber);
+      margin: 0 0 8px 0;
+      font-weight: 500;
+    }
+
+    .sub-heading {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 6px 0 4px 0;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1B1E24;
+      border: 1px solid var(--amber);
+      color: var(--ink);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 50;
+      max-width: 90%;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .empty-note {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+      margin: 4px 0 0 0;
+    }
+
+    .banner-warn {
+      background: var(--red-dim);
+      border: 1px solid var(--red);
+      color: #F0B6B6;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      margin-bottom: 8px;
+      line-height: 1.4;
+    }
+
+    .key-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      display: inline-block;
+    }
+
+    .key-dot.ready {
+      background: var(--green);
+    }
+
+    /* Settings Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.82);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 60;
+      padding: 12px;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 460px;
+      background: #121418;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      color: var(--ink);
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--amber);
+      margin: 0;
+    }
+
+    .modal-close {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin: 10px 0 5px 0;
+    }
+
+    .field-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .field-input {
+      width: 100%;
+      background: #07080A;
+      border: 1px solid var(--border);
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .field-input:focus {
+      border-color: var(--amber);
+    }
+
+    .modal-hint {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.45;
+      margin: 6px 0 0 0;
+    }
+
+    .test-status {
+      font-size: 12px;
+      margin-top: 8px;
+      min-height: 16px;
+    }
+
+    .test-status.ok { color: var(--green); }
+    .test-status.err { color: #F09C9C; }
+
+    .modal-footer {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Hall-Mode Bar -->
+    <header class="top-bar">
+      <div class="status-group">
+        <span id="recDot" class="rec-dot"></span>
+        <span id="timerDisplay" class="timer">00:00</span>
+        <button id="connectivityBtn" class="pill-btn" type="button" title="Toggle Offline / Hybrid Mode">OFFLINE</button>
+      </div>
+      <div class="top-actions">
+        <button id="openSettingsBtn" class="pill-btn" type="button" title="Gemini API Key & Settings">
+          <span id="apiKeyDot" class="key-dot"></span> AI Key
+        </button>
+        <button id="listenToggleBtn" class="pill-btn primary" type="button">▶ Listen</button>
+      </div>
+    </header>
+
+    <!-- View Switcher -->
+    <nav class="mode-tabs" aria-label="View Switcher">
+      <button id="tabLive" class="tab-btn active" type="button">Live Outline</button>
+      <button id="tabReview" class="tab-btn" type="button">Review &amp; Docs (<span id="reviewBadgeCount">0</span>)</button>
+    </nav>
+
+    <!-- LIVE VIEW -->
+    <section id="liveView" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+      <div class="talk-title-row">
+        <input id="talkTitleInput" class="talk-title-input" type="text" value="Finding Real Peace in an Anxious World" aria-label="Talk Title" />
+      </div>
+
+      <div id="sourceControls" class="source-bar">
+        <button id="srcDemoBtn" class="source-chip selected" type="button">Bilingual Talk Demo</button>
+        <button id="srcMicBtn" class="source-chip" type="button">Live Mic</button>
+        <select id="micLangSelect" class="lang-select hidden" aria-label="Speech language">
+          <option value="en-US">English</option>
+          <option value="fil-PH">Tagalog (PH)</option>
+        </select>
+      </div>
+
+      <div id="statusBanner" class="banner-warn hidden"></div>
+
+      <!-- Optional quick spoken-line tester -->
+      <div class="manual-bar">
+        <input id="manualLineInput" class="manual-input" type="text" placeholder="Test any phrase or verse (e.g. Read Awit 37:11)..." />
+        <button id="manualSendBtn" class="manual-send" type="button">Add</button>
+      </div>
+
+      <!-- Scrolling Live Outline -->
+      <main id="outlineFeed" class="feed-area" aria-live="polite"></main>
+
+      <!-- Subtle 1-line Live Caption -->
+      <div id="hearingLine" class="hearing-line"></div>
+
+      <!-- Discreet One-Tap "Lost Me" Button -->
+      <button id="lostMeBtn" class="lost-me-btn" type="button">
+        <span class="lost-me-left">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D4A359" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+            <line x1="12" y1="7" x2="12" y2="13"></line>
+            <line x1="9" y1="10" x2="15" y2="10"></line>
+          </svg>
+          <span>
+            <span class="lost-me-title">Lost Me</span>
+            <span class="lost-me-sub">Quietly saves last 45s • no popups</span>
+          </span>
+        </span>
+        <span id="lostMeCountBadge" class="saved-badge">0 saved</span>
+      </button>
+    </section>
+
+    <!-- REVIEW & EXPORT VIEW -->
+    <section id="reviewView" class="hidden" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+      <div class="review-actions">
+        <button id="syncAiBtn" class="action-btn" type="button">✦ Explain Lost Me</button>
+        <button id="polishOutlineBtn" class="action-btn" type="button">✦ Polish Outline</button>
+      </div>
+      <div class="review-actions" style="margin-top:-2px;">
+        <button id="copyDocsBtn" class="action-btn solid" type="button">Copy for Google Docs</button>
+        <button id="downloadDocBtn" class="secondary-btn" type="button" style="border-radius:12px;">Download .doc (Drive)</button>
+      </div>
+      <div class="secondary-export-row">
+        <button id="reviewSettingsBtn" class="secondary-btn" type="button">Gemini API Key</button>
+        <button id="resetSessionBtn" class="secondary-btn" type="button">New Talk</button>
+      </div>
+
+      <div id="reviewFeed" class="feed-area"></div>
+    </section>
+  </div>
+
+  <!-- Gemini API Key Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 id="settingsTitle" class="modal-title">Gemini Hybrid AI Settings</h2>
+        <button id="closeSettingsBtn" class="modal-close" type="button">Close</button>
+      </div>
+
+      <label class="field-label" for="apiKeyInput">Gemini API Key (saved only on this device)</label>
+      <div class="field-row">
+        <input id="apiKeyInput" class="field-input" type="password" placeholder="AIzaSy..." autocomplete="off" />
+        <button id="toggleKeyVisBtn" class="modal-close" type="button">Show</button>
+      </div>
+      <p class="modal-hint">Get a free key at <a class="wol-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a>. Sent directly from your browser to Google Gemini when you tap Explain or Polish.</p>
+
+      <label class="field-label" for="geminiModelSelect">Model</label>
+      <select id="geminiModelSelect" class="field-input">
+        <option value="gemini-2.5-flash">gemini-2.5-flash (Recommended • Fast)</option>
+        <option value="gemini-2.0-flash">gemini-2.0-flash (Fallback)</option>
+      </select>
+
+      <label class="field-label" for="aiLangSelect">AI Explanation Language</label>
+      <select id="aiLangSelect" class="field-input">
+        <option value="match">Match Speaker (English / Taglish)</option>
+        <option value="en">English</option>
+        <option value="tl">Tagalog</option>
+      </select>
+
+      <div id="apiTestStatus" class="test-status"></div>
+
+      <div class="modal-footer">
+        <button id="testKeyBtn" class="secondary-btn" type="button">Test Key</button>
+        <button id="clearKeyBtn" class="secondary-btn" type="button">Clear</button>
+        <button id="saveSettingsBtn" class="action-btn solid" type="button" style="flex:1.2;padding:9px;">Save Key</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // --- Offline Bilingual NWT Verse Store (Sample for Prototype) ---
+      const NWT_VERSES = {
+        '50:4:6:EN': 'Do not be anxious over anything, but in everything by prayer and supplication along with thanksgiving, let your petitions be made known to God;',
+        '50:4:7:EN': 'and the peace of God that surpasses all understanding will guard your hearts and your mental powers by means of Christ Jesus.',
+        '50:4:6:TL': 'Huwag kayong mag-alala tungkol sa anumang bagay; sa halip, sa lahat ng bagay ay ipinaaalam ninyo sa Diyos ang inyong mga pakiusap sa pamamagitan ng panalangin at pagsusumamo na may kasamang pasasalamat;',
+        '50:4:7:TL': 'at ang kapayapaan ng Diyos na nakahihigit sa lahat ng kaisipan ang magbabantay sa inyong puso at pag-iisip sa pamamagitan ni Kristo Jesus.',
+        '19:37:11:EN': 'But the meek will possess the earth, and they will find exquisite delight in the abundance of peace.',
+        '19:37:11:TL': 'Pero ang maaamo ang magmamay-ari ng lupa, at mag-uumapaw ang kaligayahan nila dahil sa lubos na kapayapaan.',
+        '20:12:25:EN': "Anxiety in a man's heart weighs it down, but a good word cheers it up.",
+        '20:12:25:TL': 'Ang kabalisahan sa puso ng tao ay nakapagpapabigat dito, pero ang mabuting salita ay nakapagpapasaya nito.',
+        '23:41:10:EN': 'Do not be afraid, for I am with you. Do not be anxious, for I am your God. I will fortify you, yes, I will help you, I will really hold on to you with my right hand of righteousness.',
+        '23:41:10:TL': 'Huwag kang matakot, dahil kasama mo ako. Huwag kang mag-alala, dahil ako ang Diyos mo. Papatibayin kita, oo, tutulungan kita, talagang aalalayan kita ng kanang kamay ko ng katuwiran.',
+        '40:6:34:EN': 'So never be anxious about the next day, for the next day will have its own anxieties. Each day has enough of its own troubles.',
+        '40:6:34:TL': 'Kaya huwag na huwag kayong mag-alala tungkol sa susunod na araw, dahil ang susunod na araw ay magkakaroon ng sarili nitong mga alalahanin. Sapat na ang mga problema ng bawat araw.',
+        '59:1:5:EN': 'So if any one of you is lacking in wisdom, let him keep asking God, for he gives generously to all and without reproaching, and it will be given him.',
+        '59:1:5:TL': 'Kaya kung ang sinuman sa inyo ay kulang sa karunungan, patuloy siyang humingi sa Diyos, dahil sagana siyang nagbibigay sa lahat at hindi nanunumbat, at ibibigay ito sa kaniya.',
+        '60:5:7:EN': 'while you throw all your anxiety on him, because he cares for you.',
+        '60:5:7:TL': 'habang inihahagis ninyo sa kaniya ang lahat ng inyong kabalisahan, dahil nagmamalasakit siya sa inyo.',
+        '43:3:16:EN': 'For God loved the world so much that he gave his only-begotten Son, so that everyone exercising faith in him might not be destroyed but have everlasting life.',
+        '43:3:16:TL': 'Dahil mahal na mahal ng Diyos ang sangkatauhan kaya ibinigay niya ang kaniyang kaisa-isang Anak, para ang bawat isa na nananampalataya sa kaniya ay hindi mapuksa kundi magkaroon ng buhay na walang hanggan.',
+        '55:3:16:EN': 'All Scripture is inspired of God and beneficial for teaching, for reproving, for setting things straight, for disciplining in righteousness,',
+        '55:3:16:TL': 'Ang lahat ng nakasulat sa Kasulatan ay mula sa Diyos at kapaki-pakinabang sa pagtuturo, pagsaway, pagtutuwid ng mga bagay-bagay, at pagdidisiplina ayon sa katuwiran,'
+      };
+
+      const BOOKS = [
+        { num: 1, en: 'Genesis', tl: 'Genesis', aliases: ['genesis', 'gen'], tlAliases: [] },
+        { num: 19, en: 'Psalm', tl: 'Awit', aliases: ['psalms', 'psalm', 'ps', 'awit', 'mga awit'], tlAliases: ['awit', 'mga awit'] },
+        { num: 20, en: 'Proverbs', tl: 'Kawikaan', aliases: ['proverbs', 'proverb', 'prov', 'kawikaan', 'kaw'], tlAliases: ['kawikaan', 'kaw'] },
+        { num: 23, en: 'Isaiah', tl: 'Isaias', aliases: ['isaiah', 'isa', 'isaias'], tlAliases: ['isaias'] },
+        { num: 40, en: 'Matthew', tl: 'Mateo', aliases: ['matthew', 'matt', 'mateo', 'mat'], tlAliases: ['mateo', 'mat'] },
+        { num: 43, en: 'John', tl: 'Juan', aliases: ['john', 'juan'], tlAliases: ['juan'] },
+        { num: 45, en: 'Romans', tl: 'Roma', aliases: ['romans', 'rom', 'roma'], tlAliases: ['roma'] },
+        { num: 46, en: '1 Corinthians', tl: '1 Corinto', aliases: ['1 corinthians', 'first corinthians', '1 corinto', 'unang corinto'], tlAliases: ['1 corinto', 'unang corinto'] },
+        { num: 50, en: 'Philippians', tl: 'Filipos', aliases: ['philippians', 'phil', 'filipos', 'fil'], tlAliases: ['filipos', 'fil'] },
+        { num: 55, en: '2 Timothy', tl: '2 Timoteo', aliases: ['2 timothy', 'second timothy', '2 timoteo', 'ikalawang timoteo'], tlAliases: ['2 timoteo', 'ikalawang timoteo'] },
+        { num: 59, en: 'James', tl: 'Santiago', aliases: ['james', 'jas', 'santiago', 'sant'], tlAliases: ['santiago', 'sant'] },
+        { num: 60, en: '1 Peter', tl: '1 Pedro', aliases: ['1 peter', 'first peter', '1 pedro', 'unang pedro'], tlAliases: ['1 pedro', 'unang pedro'] },
+        { num: 66, en: 'Revelation', tl: 'Apocalipsis', aliases: ['revelation', 'rev', 'apocalipsis', 'apoc'], tlAliases: ['apocalipsis', 'apoc'] }
+      ];
+
+      const ALIAS_MAP = {};
+      BOOKS.forEach(b => {
+        b.aliases.forEach(a => {
+          ALIAS_MAP[a] = { book: b, lang: b.tlAliases.includes(a) ? 'TL' : 'EN' };
+        });
+      });
+
+      const SORTED_ALIASES = Object.keys(ALIAS_MAP)
+        .sort((a, b) => b.length - a.length)
+        .map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        .join('|');
+
+      const CITATION_RE = new RegExp(
+        '\\b(' + SORTED_ALIASES + ')\\s+(?:chapter\\s+|kabanata\\s+)?(\\d{1,3})(?:\\s*[:\\.]\\s*|\\s+(?:verses?|talata)\\s+)(\\d{1,3})(?:\\s*[-–to]+\\s*(\\d{1,3}))?\\b',
+        'gi'
+      );
+
+      const DEMO_SEGMENTS = [
+        { delay: 1400, text: 'Good morning brothers and sisters. Today we face pressures every day—work, health, and family worries—yet the Bible promises real peace.' },
+        { delay: 3200, text: 'Notice what Proverbs 12:25 says: anxiety in a person\'s heart weighs it down, pero ang mabuting salita ay nakapagpapasaya nito.' },
+        { delay: 3600, text: 'First, how does Jehovah help us guard our heart when anxiety hits? Let\'s read Philippians 4:6-7 together.' },
+        { delay: 3800, text: 'Remember this key point: the peace of God is not the absence of problems. It acts like a guard protecting our heart and mental powers.' },
+        { delay: 3800, text: 'Pangalawa, matutong ihagis ang kabalisahan kay Jehova araw-araw. Tingnan natin ang sinasabi sa 1 Pedro 5:7.' },
+        { delay: 3800, text: 'Tandaan natin na hindi lang basta pag-aalala ito—kundi ang buong bigat na parang bagahe na ibinabagsak natin sa kamay ng Ama.' },
+        { delay: 3800, text: 'At kung pakiramdam mo kulang ka sa lakas o karunungan para magdesisyon, basahin natin ang Isaiah 41:10 at Santiago 1:5.' },
+        { delay: 3800, text: 'Finally, keep your eyes on Jehovah\'s permanent promise. In Matthew 6:34 Jesus reminds us to take one day at a time, while Awit 37:11 points to an abundance of peace forever.' }
+      ];
+
+      // --- State ---
+      const STORAGE_KEY = 'talkcompanion_mobile_v1';
+      const SETTINGS_KEY = 'talkcompanion_gemini_settings_v1';
+      let state = {
+        view: 'live',
+        audioSource: 'demo', // 'demo' | 'mic'
+        micLang: 'en-US',
+        talkTitle: 'Finding Real Peace in an Anxious World',
+        isRecording: false,
+        isOffline: true,
+        elapsedSec: 0,
+        liveCaption: '',
+        sections: [],
+        lostMeMoments: [],
+        recentBuffer: [],
+        demoIndex: 0,
+        isAiBusy: false
+      };
+
+      let aiSettings = {
+        apiKey: '',
+        model: 'gemini-2.5-flash',
+        outputLang: 'match'
+      };
+
+      let timerHandle = null;
+      let demoTimeout = null;
+      let recognition = null;
+      let wakeLockSentinel = null;
+      let toastTimeout = null;
+      let collapsedVerses = {};
+
+      // --- DOM Refs ---
+      const el = {
+        recDot: document.getElementById('recDot'),
+        timerDisplay: document.getElementById('timerDisplay'),
+        connectivityBtn: document.getElementById('connectivityBtn'),
+        listenToggleBtn: document.getElementById('listenToggleBtn'),
+        tabLive: document.getElementById('tabLive'),
+        tabReview: document.getElementById('tabReview'),
+        reviewBadgeCount: document.getElementById('reviewBadgeCount'),
+        liveView: document.getElementById('liveView'),
+        reviewView: document.getElementById('reviewView'),
+        talkTitleInput: document.getElementById('talkTitleInput'),
+        sourceControls: document.getElementById('sourceControls'),
+        srcDemoBtn: document.getElementById('srcDemoBtn'),
+        srcMicBtn: document.getElementById('srcMicBtn'),
+        micLangSelect: document.getElementById('micLangSelect'),
+        statusBanner: document.getElementById('statusBanner'),
+        manualLineInput: document.getElementById('manualLineInput'),
+        manualSendBtn: document.getElementById('manualSendBtn'),
+        outlineFeed: document.getElementById('outlineFeed'),
+        hearingLine: document.getElementById('hearingLine'),
+        lostMeBtn: document.getElementById('lostMeBtn'),
+        lostMeCountBadge: document.getElementById('lostMeCountBadge'),
+        openSettingsBtn: document.getElementById('openSettingsBtn'),
+        reviewSettingsBtn: document.getElementById('reviewSettingsBtn'),
+        apiKeyDot: document.getElementById('apiKeyDot'),
+        settingsModal: document.getElementById('settingsModal'),
+        closeSettingsBtn: document.getElementById('closeSettingsBtn'),
+        apiKeyInput: document.getElementById('apiKeyInput'),
+        toggleKeyVisBtn: document.getElementById('toggleKeyVisBtn'),
+        geminiModelSelect: document.getElementById('geminiModelSelect'),
+        aiLangSelect: document.getElementById('aiLangSelect'),
+        apiTestStatus: document.getElementById('apiTestStatus'),
+        testKeyBtn: document.getElementById('testKeyBtn'),
+        clearKeyBtn: document.getElementById('clearKeyBtn'),
+        saveSettingsBtn: document.getElementById('saveSettingsBtn'),
+        syncAiBtn: document.getElementById('syncAiBtn'),
+        polishOutlineBtn: document.getElementById('polishOutlineBtn'),
+        copyDocsBtn: document.getElementById('copyDocsBtn'),
+        downloadDocBtn: document.getElementById('downloadDocBtn'),
+        resetSessionBtn: document.getElementById('resetSessionBtn'),
+        reviewFeed: document.getElementById('reviewFeed'),
+        toast: document.getElementById('toast')
+      };
+
+      // --- Utilities ---
+      function pad(n, len) {
+        return String(n).padStart(len, '0');
+      }
+
+      function formatTime(sec) {
+        return pad(Math.floor(sec / 60), 2) + ':' + pad(sec % 60, 2);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.add('show');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => el.toast.classList.remove('show'), 2200);
+      }
+
+      function showBanner(msg) {
+        if (!msg) {
+          el.statusBanner.classList.add('hidden');
+          el.statusBanner.textContent = '';
+        } else {
+          el.statusBanner.textContent = msg;
+          el.statusBanner.classList.remove('hidden');
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            talkTitle: state.talkTitle,
+            sections: state.sections,
+            lostMeMoments: state.lostMeMoments,
+            elapsedSec: state.elapsedSec
+          }));
+        } catch (e) {}
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const saved = JSON.parse(raw);
+            if (saved && typeof saved === 'object') {
+              if (saved.talkTitle) state.talkTitle = saved.talkTitle;
+              if (Array.isArray(saved.sections)) state.sections = saved.sections;
+              if (Array.isArray(saved.lostMeMoments)) state.lostMeMoments = saved.lostMeMoments;
+              if (typeof saved.elapsedSec === 'number') state.elapsedSec = saved.elapsedSec;
+            }
+          }
+        } catch (e) {}
+        try {
+          const sRaw = localStorage.getItem(SETTINGS_KEY);
+          if (sRaw) {
+            const s = JSON.parse(sRaw);
+            if (s && typeof s === 'object') {
+              if (typeof s.apiKey === 'string') aiSettings.apiKey = s.apiKey;
+              if (typeof s.model === 'string') aiSettings.model = s.model;
+              if (typeof s.outputLang === 'string') aiSettings.outputLang = s.outputLang;
+            }
+          }
+        } catch (e) {}
+      }
+
+      function saveAiSettings() {
+        try {
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify(aiSettings));
+        } catch (e) {}
+      }
+
+      async function requestScreenWakeLock() {
+        try {
+          if (navigator.wakeLock && navigator.wakeLock.request) {
+            wakeLockSentinel = await navigator.wakeLock.request('screen');
+          }
+        } catch (e) {}
+      }
+
+      function releaseScreenWakeLock() {
+        try {
+          if (wakeLockSentinel) {
+            wakeLockSentinel.release();
+            wakeLockSentinel = null;
+          }
+        } catch (e) {}
+      }
+
+      // --- Scripture Detection ---
+      function buildWolUrl(bookNum, ch, v1, v2, lang) {
+        const base = lang === 'TL'
+          ? 'https://wol.jw.org/tl/wol/b/r27/lp-tg/nwtsty/' + bookNum + '/' + ch
+          : 'https://wol.jw.org/en/wol/b/r1/lp-e/nwtsty/' + bookNum + '/' + ch;
+        const b = pad(bookNum, 2);
+        const c = pad(ch, 3);
+        const s = pad(v1, 3);
+        if (v2 && v2 > v1) {
+          return base + '#v=' + b + ':' + c + ':' + s + '-' + b + ':' + c + ':' + pad(v2, 3);
+        }
+        return base + '#v=' + b + ':' + c + ':' + s;
+      }
+
+      function lookupNwtText(bookNum, ch, v1, v2, lang) {
+        const end = v2 && v2 > v1 ? v2 : v1;
+        const out = [];
+        for (let v = v1; v <= end; v++) {
+          const t = NWT_VERSES[bookNum + ':' + ch + ':' + v + ':' + lang]
+            || NWT_VERSES[bookNum + ':' + ch + ':' + v + ':' + (lang === 'TL' ? 'EN' : 'TL')];
+          if (t) out.push(end > v1 ? v + ' ' + t : t);
+        }
+        if (out.length) return out.join(' ');
+        return 'Offline NWT text not loaded for this verse yet. Tap WOL to read on wol.jw.org, or import your NWT database in v2.';
+      }
+
+      function detectScriptures(text) {
+        CITATION_RE.lastIndex = 0;
+        const found = [];
+        const seen = {};
+        let m;
+        while ((m = CITATION_RE.exec(text)) !== null) {
+          const alias = m[1].toLowerCase().trim();
+          const entry = ALIAS_MAP[alias];
+          if (!entry) continue;
+          const ch = parseInt(m[2], 10);
+          const v1 = parseInt(m[3], 10);
+          const v2 = m[4] ? parseInt(m[4], 10) : null;
+          const range = v2 && v2 > v1 ? v1 + '-' + v2 : String(v1);
+          const code = entry.book.num + ':' + ch + ':' + range;
+          if (seen[code]) continue;
+          seen[code] = true;
+          const title = (entry.lang === 'TL' ? entry.book.tl : entry.book.en) + ' ' + ch + ':' + range;
+          found.push({
+            id: code + '_' + Math.random().toString(36).slice(2, 7),
+            code: code,
+            displayTitle: title,
+            verseText: lookupNwtText(entry.book.num, ch, v1, v2, entry.lang),
+            wolUrl: buildWolUrl(entry.book.num, ch, v1, v2, entry.lang)
+          });
+        }
+        return found;
+      }
+
+      // --- Live Outline Engine ---
+      const SECTION_CUES = [
+        { re: /^(first|una|number one|point one|firstly)\b/i, fallback: 'Main Point 1' },
+        { re: /^(second|pangalawa|secondly|next|now let's consider|ngayon tingnan natin)\b/i, fallback: 'Next Key Thought' },
+        { re: /^(third|pangatlo|thirdly|finally|panghuli|in conclusion|bilang konklusyon)\b/i, fallback: 'Application & Conclusion' }
+      ];
+
+      const EMPHASIS_CUES = [
+        'remember this', 'key point', 'notice that', 'tandaan natin',
+        'mahalaga', 'pinakamahalaga', "don't forget", 'huwag kalimutan',
+        'the point is', 'ang punto'
+      ];
+
+      function detectSectionTitle(text, existingCount) {
+        for (const cue of SECTION_CUES) {
+          if (cue.re.test(text)) {
+            const stripped = text
+              .replace(/^(first|una|second|pangalawa|third|pangatlo|finally|panghuli|now let's consider|ngayon tingnan natin)[,:]?\s*/i, '')
+              .split(/[.?!]/)[0]
+              .trim()
+              .slice(0, 54);
+            if (stripped.length >= 12) {
+              return (existingCount + 1) + '. ' + stripped.charAt(0).toUpperCase() + stripped.slice(1);
+            }
+            return (existingCount + 1) + '. ' + cue.fallback;
+          }
+        }
+        return null;
+      }
+
+      function ingestSpokenText(rawText) {
+        const text = rawText.trim();
+        if (!text) return;
+
+        const nowSec = state.elapsedSec;
+        const scriptures = detectScriptures(text);
+        const isEmphasis = EMPHASIS_CUES.some(c => text.toLowerCase().includes(c));
+        const newTitle = detectSectionTitle(text, state.sections.length);
+
+        if (state.sections.length === 0) {
+          state.sections.push({
+            id: 'sec_' + Date.now(),
+            title: newTitle || 'Introduction',
+            points: []
+          });
+        } else if (newTitle) {
+          state.sections.push({
+            id: 'sec_' + Date.now() + '_' + state.sections.length,
+            title: newTitle,
+            points: []
+          });
+        }
+
+        const currentSection = state.sections[state.sections.length - 1];
+        currentSection.points.push({
+          id: 'pt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          timestampSec: nowSec,
+          text: text.length > 175 ? text.slice(0, 172).trim() + '...' : text,
+          scriptures: scriptures,
+          isEmphasis: isEmphasis
+        });
+
+        state.liveCaption = text;
+        state.recentBuffer.push({ timestampSec: nowSec, text: text });
+        state.recentBuffer = state.recentBuffer.filter(c => c.timestampSec >= Math.max(0, nowSec - 90));
+
+        saveState();
+        renderAll();
+        el.outlineFeed.scrollTop = el.outlineFeed.scrollHeight;
+      }
+
+      // --- Recording & Demo Simulation ---
+      function startListening() {
+        if (state.isRecording) return;
+        showBanner('');
+        state.isRecording = true;
+
+        clearInterval(timerHandle);
+        timerHandle = setInterval(() => {
+          state.elapsedSec += 1;
+          el.timerDisplay.textContent = formatTime(state.elapsedSec);
+        }, 1000);
+
+        requestScreenWakeLock();
+        if (state.audioSource === 'demo') {
+          runNextDemoSegment();
+        } else {
+          startSpeechRecognition();
+        }
+        renderHeaderAndControls();
+      }
+
+      function stopListening(switchToReview) {
+        state.isRecording = false;
+        releaseScreenWakeLock();
+        clearInterval(timerHandle);
+        clearTimeout(demoTimeout);
+        if (recognition) {
+          try { recognition.onend = null; recognition.stop(); } catch (e) {}
+          recognition = null;
+        }
+        if (switchToReview && (state.sections.length > 0 || state.lostMeMoments.length > 0)) {
+          state.view = 'review';
+        }
+        saveState();
+        renderAll();
+      }
+
+      function runNextDemoSegment() {
+        if (!state.isRecording || state.audioSource !== 'demo') return;
+        if (state.demoIndex >= DEMO_SEGMENTS.length) {
+          showToast('Demo talk finished — tap Review & Docs');
+          stopListening(false);
+          return;
+        }
+        const seg = DEMO_SEGMENTS[state.demoIndex];
+        demoTimeout = setTimeout(() => {
+          if (!state.isRecording) return;
+          ingestSpokenText(seg.text);
+          state.demoIndex += 1;
+          runNextDemoSegment();
+        }, seg.delay);
+      }
+
+      function startSpeechRecognition() {
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRec) {
+          showBanner('Live Mic speech recognition is not supported in this browser preview. Open this file in Chrome on your Samsung phone, or use Bilingual Talk Demo / manual input.');
+          stopListening(false);
+          return;
+        }
+        try {
+          recognition = new SpeechRec();
+          recognition.lang = state.micLang;
+          recognition.continuous = true;
+          recognition.interimResults = true;
+
+          recognition.onresult = (event) => {
+            let interim = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              const transcript = event.results[i][0].transcript;
+              if (event.results[i].isFinal) {
+                ingestSpokenText(transcript);
+              } else {
+                interim += transcript;
+              }
+            }
+            if (interim.trim()) {
+              state.liveCaption = interim.trim();
+              el.hearingLine.textContent = 'Hearing: ' + state.liveCaption;
+            }
+          };
+
+          recognition.onerror = (err) => {
+            if (err.error === 'not-allowed' || err.error === 'service-not-allowed') {
+              showBanner('Microphone permission was blocked. Allow mic access in Chrome settings, or use Bilingual Talk Demo.');
+              stopListening(false);
+            }
+          };
+
+          recognition.onend = () => {
+            // Smooth 250ms backoff auto-restart on silence during a 30-minute talk
+            if (state.isRecording && state.audioSource === 'mic') {
+              setTimeout(() => {
+                if (state.isRecording && state.audioSource === 'mic' && recognition) {
+                  try { recognition.start(); } catch (e) {}
+                }
+              }, 250);
+            }
+          };
+
+          recognition.start();
+          state.liveCaption = 'Listening (' + state.micLang + ')...';
+          el.hearingLine.textContent = state.liveCaption;
+        } catch (e) {
+          showBanner('Could not start microphone in this preview. Use Bilingual Talk Demo or open directly in Chrome on your phone.');
+          stopListening(false);
+        }
+      }
+
+      // --- Discreet One-Tap "Lost Me" ---
+      function triggerLostMe() {
+        if (navigator.vibrate) {
+          try { navigator.vibrate(25); } catch (e) {}
+        }
+        el.lostMeBtn.classList.add('flash');
+        setTimeout(() => el.lostMeBtn.classList.remove('flash'), 220);
+
+        const nowSec = state.elapsedSec;
+        const windowStart = Math.max(0, nowSec - 45);
+        const recent = state.recentBuffer.filter(c => c.timestampSec >= windowStart);
+        const capturedText = recent.length
+          ? recent.map(c => c.text).join(' ')
+          : (state.liveCaption || 'Bookmark saved at ' + formatTime(nowSec) + ' (no transcript yet).');
+
+        const currentSection = state.sections.length
+          ? state.sections[state.sections.length - 1].title
+          : 'Opening';
+        const scriptures = detectScriptures(capturedText);
+        const q = scriptures.length
+          ? scriptures[0].displayTitle
+          : capturedText.split(/\s+/).slice(0, 6).join(' ');
+
+        state.lostMeMoments.push({
+          id: 'lm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          timestampSec: nowSec,
+          sectionTitle: currentSection,
+          capturedTranscript: capturedText,
+          relatedScriptures: scriptures,
+          wolSearchUrl: 'https://wol.jw.org/en/wol/s/r1/lp-e?q=' + encodeURIComponent(q),
+          plainLanguageRecap: null,
+          suggestedQuestion: null,
+          isSynced: false
+        });
+
+        saveState();
+        renderHeaderAndControls();
+        if (state.view === 'review') renderReviewFeed();
+      }
+
+      // --- Real Gemini API Client ---
+      async function callGemini(promptText, expectJson) {
+        const key = (aiSettings.apiKey || '').trim();
+        if (!key) {
+          throw new Error('NO_KEY');
+        }
+        const model = aiSettings.model || 'gemini-2.5-flash';
+        const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
+        const body = {
+          contents: [{ parts: [{ text: promptText }] }],
+          generationConfig: expectJson ? { responseMimeType: 'application/json', temperature: 0.3 } : { temperature: 0.3 }
+        };
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          const msg = (data && data.error && data.error.message) ? data.error.message : ('HTTP ' + resp.status);
+          throw new Error(msg);
+        }
+        const text = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
+          ? data.candidates[0].content.parts.map(p => p.text || '').join('').trim()
+          : '';
+        if (!text) throw new Error('Empty response from Gemini.');
+        return text;
+      }
+
+      function getLangInstruction() {
+        if (aiSettings.outputLang === 'en') return 'Write your output in clear, warm English.';
+        if (aiSettings.outputLang === 'tl') return 'Write your output in clear, natural conversational Tagalog.';
+        return 'Match the speaker language (English, Tagalog, or natural Taglish).';
+      }
+
+      // --- Real Hybrid Sync (Explain Lost Me via Gemini) ---
+      async function explainLostMeMoments() {
+        if (!state.lostMeMoments.length || state.isAiBusy) return;
+        const unsynced = state.lostMeMoments.filter(m => !m.isSynced);
+        if (!unsynced.length) {
+          showToast('All Lost Me cards are already explained');
+          return;
+        }
+        if (!(aiSettings.apiKey || '').trim()) {
+          openSettingsModal();
+          showToast('Add your free Gemini API key first');
+          return;
+        }
+
+        state.isAiBusy = true;
+        state.isOffline = false;
+        renderHeaderAndControls();
+
+        try {
+          const payload = unsynced.map(m => ({
+            id: m.id,
+            section: m.sectionTitle,
+            transcript: m.capturedTranscript,
+            scriptures: m.relatedScriptures.map(s => s.displayTitle)
+          }));
+
+          const prompt = [
+            'You are a Bible talk study assistant grounded in the 2013 New World Translation (NWT) and wol.jw.org.',
+            getLangInstruction(),
+            'For each captured "Lost Me" moment from a live Bible talk, return a JSON array of objects with exact keys:',
+            '- "id": exact id from input',
+            '- "plainLanguageRecap": 2 to 3 crisp, simple sentences clarifying the speaker point and how any mentioned scripture applies.',
+            '- "suggestedQuestion": 1 practical follow-up question for personal study.',
+            '- "wolSearchTerms": 2 to 4 concise keywords to research this topic on wol.jw.org.',
+            'Input JSON:',
+            JSON.stringify(payload)
+          ].join('\n');
+
+          const rawJson = await callGemini(prompt, true);
+          const cleaned = rawJson.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+          const parsed = JSON.parse(cleaned);
+          const byId = {};
+          if (Array.isArray(parsed)) {
+            parsed.forEach(item => { if (item && item.id) byId[item.id] = item; });
+          }
+
+          state.lostMeMoments = state.lostMeMoments.map(m => {
+            const match = byId[m.id];
+            if (!match) return m;
+            const wolQ = match.wolSearchTerms ? String(match.wolSearchTerms).trim() : '';
+            return Object.assign({}, m, {
+              plainLanguageRecap: match.plainLanguageRecap || m.plainLanguageRecap,
+              suggestedQuestion: match.suggestedQuestion || m.suggestedQuestion,
+              wolSearchUrl: wolQ ? ('https://wol.jw.org/en/wol/s/r1/lp-e?q=' + encodeURIComponent(wolQ)) : m.wolSearchUrl,
+              isSynced: true
+            });
+          });
+          saveState();
+          showToast('Explained with Gemini AI');
+        } catch (err) {
+          showToast('Gemini error: ' + (err.message || 'Check key or internet'));
+        } finally {
+          state.isAiBusy = false;
+          renderAll();
+        }
+      }
+
+      // --- Real Hybrid Sync (Polish Live Outline via Gemini) ---
+      async function polishOutlineWithGemini() {
+        if (!state.sections.length || state.isAiBusy) return;
+        if (!(aiSettings.apiKey || '').trim()) {
+          openSettingsModal();
+          showToast('Add your free Gemini API key first');
+          return;
+        }
+
+        state.isAiBusy = true;
+        state.isOffline = false;
+        renderHeaderAndControls();
+
+        try {
+          const rawNotes = state.sections.map(sec => ({
+            title: sec.title,
+            points: sec.points.map(p => p.text)
+          }));
+
+          const prompt = [
+            'You are a Bible talk notetaker grounded in the New World Translation (NWT).',
+            getLangInstruction(),
+            'Clean up and reorganize these raw live-captured talk notes into a crisp, logical 2-to-4 section outline.',
+            'Keep every cited Bible scripture reference (e.g., Philippians 4:6-7, Awit 37:11) verbatim inside the relevant bullet point so our offline NWT detector stays attached.',
+            'Return ONLY a JSON object with keys:',
+            '- "talkTitle": concise polished title (keep existing if already good)',
+            '- "sections": array of { "title": string, "points": array of { "text": string, "isEmphasis": boolean } }',
+            'Current title: ' + state.talkTitle,
+            'Raw notes JSON:',
+            JSON.stringify(rawNotes)
+          ].join('\n');
+
+          const rawJson = await callGemini(prompt, true);
+          const cleaned = rawJson.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+          const parsed = JSON.parse(cleaned);
+
+          if (parsed && Array.isArray(parsed.sections) && parsed.sections.length) {
+            if (parsed.talkTitle && typeof parsed.talkTitle === 'string') {
+              state.talkTitle = parsed.talkTitle.trim();
+            }
+            state.sections = parsed.sections.map((sec, sIdx) => ({
+              id: 'psec_' + Date.now() + '_' + sIdx,
+              title: String(sec.title || ('Section ' + (sIdx + 1))),
+              points: Array.isArray(sec.points) ? sec.points.map((pt, pIdx) => {
+                const txt = typeof pt === 'string' ? pt : String(pt.text || '');
+                return {
+                  id: 'ppt_' + Date.now() + '_' + sIdx + '_' + pIdx,
+                  timestampSec: state.elapsedSec,
+                  text: txt,
+                  scriptures: detectScriptures(txt),
+                  isEmphasis: !!(pt && pt.isEmphasis)
+                };
+              }).filter(p => p.text.trim().length > 0) : []
+            }));
+            saveState();
+            showToast('Outline polished with Gemini AI');
+          }
+        } catch (err) {
+          showToast('Gemini error: ' + (err.message || 'Check key or internet'));
+        } finally {
+          state.isAiBusy = false;
+          renderAll();
+        }
+      }
+
+      // --- Settings Modal Logic ---
+      function openSettingsModal() {
+        el.apiKeyInput.value = aiSettings.apiKey || '';
+        el.geminiModelSelect.value = aiSettings.model || 'gemini-2.5-flash';
+        el.aiLangSelect.value = aiSettings.outputLang || 'match';
+        el.apiTestStatus.textContent = '';
+        el.apiTestStatus.className = 'test-status';
+        el.settingsModal.classList.remove('hidden');
+      }
+
+      function closeSettingsModal() {
+        el.settingsModal.classList.add('hidden');
+      }
+
+      async function testGeminiKey() {
+        const key = el.apiKeyInput.value.trim();
+        if (!key) {
+          el.apiTestStatus.textContent = 'Paste a Gemini API key first.';
+          el.apiTestStatus.className = 'test-status err';
+          return;
+        }
+        aiSettings.apiKey = key;
+        aiSettings.model = el.geminiModelSelect.value;
+        el.apiTestStatus.textContent = 'Testing connection to Gemini...';
+        el.apiTestStatus.className = 'test-status';
+        try {
+          const reply = await callGemini('Reply with exactly: Ready', false);
+          el.apiTestStatus.textContent = 'Connected! (' + aiSettings.model + ' replied: ' + reply.slice(0, 24) + ')';
+          el.apiTestStatus.className = 'test-status ok';
+        } catch (err) {
+          el.apiTestStatus.textContent = 'Failed: ' + (err.message || 'Network or key error');
+          el.apiTestStatus.className = 'test-status err';
+        }
+      }
+
+      // --- Export to Google Docs ---
+      function buildPlainTextForDocs() {
+        const dateStr = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+        const lines = [state.talkTitle, 'Date: ' + dateStr, '', '=== LIVE TALK OUTLINE ===', ''];
+        state.sections.forEach(sec => {
+          lines.push(sec.title);
+          sec.points.forEach(pt => {
+            lines.push((pt.isEmphasis ? '  ★ ' : '  • ') + pt.text);
+            pt.scriptures.forEach(sc => {
+              lines.push('      [' + sc.displayTitle + ' (NWT)] ' + sc.verseText);
+              lines.push('      WOL: ' + sc.wolUrl);
+            });
+          });
+          lines.push('');
+        });
+        if (state.lostMeMoments.length) {
+          lines.push('=== "LOST ME" REVIEW CARDS (' + state.lostMeMoments.length + ') ===', '');
+          state.lostMeMoments.forEach((m, idx) => {
+            lines.push((idx + 1) + '. [' + formatTime(m.timestampSec) + '] ' + m.sectionTitle);
+            lines.push('   Captured: "' + m.capturedTranscript + '"');
+            if (m.plainLanguageRecap) lines.push('   Recap: ' + m.plainLanguageRecap);
+            if (m.suggestedQuestion) lines.push('   Question: ' + m.suggestedQuestion);
+            lines.push('   WOL: ' + m.wolSearchUrl);
+            lines.push('');
+          });
+        }
+        return lines.join('\n').trim();
+      }
+
+      function copyForGoogleDocs() {
+        const text = buildPlainTextForDocs();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text)
+            .then(() => showToast('Copied! Paste straight into Google Docs'))
+            .catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Copied! Paste straight into Google Docs');
+        } catch (e) {
+          showToast('Could not copy automatically');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function downloadWordCompatibleDoc() {
+        const dateStr = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+        let html = '<html><head><meta charset="utf-8"><title>' + escapeHtml(state.talkTitle) + '</title></head><body style="font-family:Arial,sans-serif;line-height:1.5;">';
+        html += '<h1>' + escapeHtml(state.talkTitle) + '</h1><p><em>' + escapeHtml(dateStr) + '</em></p>';
+        html += '<h2>Live Talk Outline</h2>';
+        state.sections.forEach(sec => {
+          html += '<h3>' + escapeHtml(sec.title) + '</h3><ul>';
+          sec.points.forEach(pt => {
+            html += '<li>' + (pt.isEmphasis ? '<strong>★ ' + escapeHtml(pt.text) + '</strong>' : escapeHtml(pt.text));
+            pt.scriptures.forEach(sc => {
+              html += '<br/><blockquote><strong><a href="' + sc.wolUrl + '">' + escapeHtml(sc.displayTitle) + ' (NWT)</a>:</strong> ' + escapeHtml(sc.verseText) + '</blockquote>';
+            });
+            html += '</li>';
+          });
+          html += '</ul>';
+        });
+        if (state.lostMeMoments.length) {
+          html += '<h2>"Lost Me" Study Cards</h2>';
+          state.lostMeMoments.forEach((m, idx) => {
+            html += '<p><strong>' + (idx + 1) + '. [' + formatTime(m.timestampSec) + '] ' + escapeHtml(m.sectionTitle) + '</strong><br/>';
+            html += '<em>"' + escapeHtml(m.capturedTranscript) + '"</em><br/>';
+            if (m.plainLanguageRecap) html += escapeHtml(m.plainLanguageRecap) + '<br/>';
+            if (m.suggestedQuestion) html += '<strong>Q:</strong> ' + escapeHtml(m.suggestedQuestion) + '<br/>';
+            html += '<a href="' + m.wolSearchUrl + '">Research on wol.jw.org</a></p>';
+          });
+        }
+        html += '</body></html>';
+        const blob = new Blob([html], { type: 'application/msword' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = (state.talkTitle.replace(/[^a-z0-9]+/gi, '_').slice(0, 40) || 'TalkNotes') + '.doc';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Downloaded .doc — open with Google Docs');
+      }
+
+      // --- Rendering ---
+      function renderHeaderAndControls() {
+        el.timerDisplay.textContent = formatTime(state.elapsedSec);
+        el.recDot.classList.toggle('active', state.isRecording);
+
+        el.connectivityBtn.textContent = state.isOffline ? 'OFFLINE' : 'HYBRID';
+        el.connectivityBtn.classList.toggle('hybrid', !state.isOffline);
+
+        if (state.isRecording) {
+          el.listenToggleBtn.textContent = '■ End';
+          el.listenToggleBtn.className = 'pill-btn danger';
+        } else {
+          el.listenToggleBtn.textContent = '▶ Listen';
+          el.listenToggleBtn.className = 'pill-btn primary';
+        }
+
+        el.tabLive.classList.toggle('active', state.view === 'live');
+        el.tabReview.classList.toggle('active', state.view === 'review');
+        el.liveView.classList.toggle('hidden', state.view !== 'live');
+        el.reviewView.classList.toggle('hidden', state.view !== 'review');
+
+        el.srcDemoBtn.classList.toggle('selected', state.audioSource === 'demo');
+        el.srcMicBtn.classList.toggle('selected', state.audioSource === 'mic');
+        el.micLangSelect.classList.toggle('hidden', state.audioSource !== 'mic');
+
+        const lmCount = state.lostMeMoments.length;
+        el.lostMeCountBadge.textContent = lmCount + ' saved';
+        el.lostMeCountBadge.classList.toggle('has-items', lmCount > 0);
+        el.reviewBadgeCount.textContent = String(lmCount);
+        const hasKey = !!(aiSettings.apiKey && aiSettings.apiKey.trim());
+        el.apiKeyDot.classList.toggle('ready', hasKey);
+        el.syncAiBtn.disabled = lmCount === 0 || state.isAiBusy;
+        el.syncAiBtn.textContent = state.isAiBusy ? 'Working...' : '✦ Explain Lost Me';
+        el.polishOutlineBtn.disabled = state.sections.length === 0 || state.isAiBusy;
+        el.polishOutlineBtn.textContent = state.isAiBusy ? 'Working...' : '✦ Polish Outline';
+        el.hearingLine.textContent = state.isRecording && state.liveCaption ? 'Hearing: ' + state.liveCaption : '';
+      }
+
+      function renderVerseHtml(sc) {
+        const isHidden = !!collapsedVerses[sc.id];
+        return (
+          '<div class="verse-card">' +
+            '<div class="verse-header">' +
+              '<span class="verse-ref">' + escapeHtml(sc.displayTitle) + ' (NWT)</span>' +
+              '<span class="verse-actions">' +
+                '<a class="wol-link" href="' + sc.wolUrl + '" target="_blank" rel="noopener noreferrer">WOL ↗</a>' +
+                '<button class="verse-toggle" type="button" data-verse-toggle="' + sc.id + '">' + (isHidden ? 'Show' : 'Hide') + '</button>' +
+              '</span>' +
+            '</div>' +
+            '<div class="verse-body' + (isHidden ? ' hidden' : '') + '">' + escapeHtml(sc.verseText) + '</div>' +
+          '</div>'
+        );
+      }
+
+      function renderOutlineFeed() {
+        if (!state.sections.length) {
+          el.outlineFeed.innerHTML =
+            '<div class="card">' +
+              '<div class="section-title">Ready for the talk</div>' +
+              '<p class="empty-note">Tap <strong>▶ Listen</strong> in <strong>Bilingual Talk Demo</strong> mode to watch the English/Tagalog Live Outline and inline NWT verse cards build in real time. Tap <strong>Lost Me</strong> anytime—zero popups, just a gentle vibration.</p>' +
+            '</div>';
+          return;
+        }
+
+        el.outlineFeed.innerHTML = state.sections.map(sec => {
+          const ptsHtml = sec.points.map(pt => {
+            const scHtml = pt.scriptures.map(renderVerseHtml).join('');
+            return (
+              '<div class="point-item">' +
+                '<div class="point-line">' +
+                  '<span class="point-bullet' + (pt.isEmphasis ? ' star' : '') + '">' + (pt.isEmphasis ? '★' : '•') + '</span>' +
+                  '<span>' + escapeHtml(pt.text) + '</span>' +
+                '</div>' +
+                scHtml +
+              '</div>'
+            );
+          }).join('');
+          return '<div class="card"><div class="section-title">' + escapeHtml(sec.title) + '</div>' + ptsHtml + '</div>';
+        }).join('');
+      }
+
+      function renderReviewFeed() {
+        let html = '<div class="sub-heading">"Lost Me" Study Cards (' + state.lostMeMoments.length + ')</div>';
+        if (!state.lostMeMoments.length) {
+          html += '<div class="card"><p class="empty-note">No "Lost Me" moments saved yet. Tap the bottom Lost Me button during a talk to capture the last 45 seconds discreetly.</p></div>';
+        } else {
+          html += state.lostMeMoments.map(m => {
+            return (
+              '<div class="card' + (m.isSynced ? ' synced' : '') + '">' +
+                '<div class="moment-meta">' +
+                  '<span style="color:var(--amber);font-weight:600;">' + formatTime(m.timestampSec) + ' • ' + escapeHtml(m.sectionTitle) + '</span>' +
+                  '<span style="color:' + (m.isSynced ? 'var(--green)' : 'var(--muted)') + ';font-size:11px;">' + (m.isSynced ? 'Explained' : 'Offline Queued') + '</span>' +
+                '</div>' +
+                '<p class="moment-quote">"' + escapeHtml(m.capturedTranscript) + '"</p>' +
+                (m.plainLanguageRecap ? '<p class="moment-recap">' + escapeHtml(m.plainLanguageRecap) + '</p>' : '') +
+                (m.suggestedQuestion ? '<p class="moment-q">Q: ' + escapeHtml(m.suggestedQuestion) + '</p>' : '') +
+                '<a class="wol-link" href="' + m.wolSearchUrl + '" target="_blank" rel="noopener noreferrer">Open on wol.jw.org ↗</a>' +
+              '</div>'
+            );
+          }).join('');
+        }
+
+        html += '<div class="sub-heading" style="margin-top:12px;">Full Talk Outline (' + state.sections.length + ' sections)</div>';
+        if (!state.sections.length) {
+          html += '<div class="card"><p class="empty-note">No outline points captured yet.</p></div>';
+        } else {
+          html += state.sections.map(sec => {
+            const pts = sec.points.map(pt => {
+              const scHtml = pt.scriptures.map(renderVerseHtml).join('');
+              return '<div class="point-item"><div class="point-line"><span class="point-bullet' + (pt.isEmphasis ? ' star' : '') + '">' + (pt.isEmphasis ? '★' : '•') + '</span><span>' + escapeHtml(pt.text) + '</span></div>' + scHtml + '</div>';
+            }).join('');
+            return '<div class="card"><div class="section-title">' + escapeHtml(sec.title) + '</div>' + pts + '</div>';
+          }).join('');
+        }
+
+        el.reviewFeed.innerHTML = html;
+      }
+
+      function renderAll() {
+        el.talkTitleInput.value = state.talkTitle;
+        renderHeaderAndControls();
+        renderOutlineFeed();
+        if (state.view === 'review') renderReviewFeed();
+      }
+
+      // --- Event Listeners ---
+      el.listenToggleBtn.addEventListener('click', () => {
+        if (state.isRecording) stopListening(true);
+        else startListening();
+      });
+
+      el.connectivityBtn.addEventListener('click', () => {
+        state.isOffline = !state.isOffline;
+        renderHeaderAndControls();
+        showToast(state.isOffline ? 'Switched to Offline Hall Mode' : 'Switched to Hybrid Mode');
+      });
+
+      el.tabLive.addEventListener('click', () => {
+        state.view = 'live';
+        renderAll();
+      });
+
+      el.tabReview.addEventListener('click', () => {
+        state.view = 'review';
+        renderAll();
+      });
+
+      el.talkTitleInput.addEventListener('input', (e) => {
+        state.talkTitle = e.target.value;
+        saveState();
+      });
+
+      el.srcDemoBtn.addEventListener('click', () => {
+        if (state.isRecording) stopListening(false);
+        state.audioSource = 'demo';
+        showBanner('');
+        renderHeaderAndControls();
+      });
+
+      el.srcMicBtn.addEventListener('click', () => {
+        if (state.isRecording) stopListening(false);
+        state.audioSource = 'mic';
+        showBanner('');
+        renderHeaderAndControls();
+      });
+
+      el.micLangSelect.addEventListener('change', (e) => {
+        state.micLang = e.target.value;
+      });
+
+      function handleManualSubmit() {
+        const val = el.manualLineInput.value.trim();
+        if (!val) return;
+        ingestSpokenText(val);
+        el.manualLineInput.value = '';
+      }
+
+      el.manualSendBtn.addEventListener('click', handleManualSubmit);
+      el.manualLineInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') handleManualSubmit();
+      });
+
+      el.openSettingsBtn.addEventListener('click', openSettingsModal);
+      el.reviewSettingsBtn.addEventListener('click', openSettingsModal);
+      el.closeSettingsBtn.addEventListener('click', closeSettingsModal);
+      el.settingsModal.addEventListener('click', (e) => {
+        if (e.target === el.settingsModal) closeSettingsModal();
+      });
+      el.toggleKeyVisBtn.addEventListener('click', () => {
+        const isPass = el.apiKeyInput.type === 'password';
+        el.apiKeyInput.type = isPass ? 'text' : 'password';
+        el.toggleKeyVisBtn.textContent = isPass ? 'Hide' : 'Show';
+      });
+      el.testKeyBtn.addEventListener('click', testGeminiKey);
+      el.clearKeyBtn.addEventListener('click', () => {
+        aiSettings.apiKey = '';
+        el.apiKeyInput.value = '';
+        saveAiSettings();
+        renderHeaderAndControls();
+        el.apiTestStatus.textContent = 'Key cleared from this device.';
+        el.apiTestStatus.className = 'test-status';
+      });
+      el.saveSettingsBtn.addEventListener('click', () => {
+        aiSettings.apiKey = el.apiKeyInput.value.trim();
+        aiSettings.model = el.geminiModelSelect.value;
+        aiSettings.outputLang = el.aiLangSelect.value;
+        saveAiSettings();
+        renderHeaderAndControls();
+        closeSettingsModal();
+        showToast(aiSettings.apiKey ? 'Gemini API key saved on this device' : 'Settings saved');
+      });
+
+      el.lostMeBtn.addEventListener('click', triggerLostMe);
+      el.syncAiBtn.addEventListener('click', explainLostMeMoments);
+      el.polishOutlineBtn.addEventListener('click', polishOutlineWithGemini);
+      el.copyDocsBtn.addEventListener('click', copyForGoogleDocs);
+      el.downloadDocBtn.addEventListener('click', downloadWordCompatibleDoc);
+
+      el.resetSessionBtn.addEventListener('click', () => {
+        stopListening(false);
+        state.elapsedSec = 0;
+        state.liveCaption = '';
+        state.sections = [];
+        state.lostMeMoments = [];
+        state.recentBuffer = [];
+        state.demoIndex = 0;
+        state.view = 'live';
+        saveState();
+        renderAll();
+        showToast('Started a fresh talk session');
+      });
+
+      // Delegated verse collapse toggle
+      document.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-verse-toggle]');
+        if (!btn) return;
+        const id = btn.getAttribute('data-verse-toggle');
+        collapsedVerses[id] = !collapsedVerses[id];
+        renderOutlineFeed();
+        if (state.view === 'review') renderReviewFeed();
+      });
+
+      // Init
+      loadState();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
+```
