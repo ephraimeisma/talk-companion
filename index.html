@@ -7,6 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <title>TalkCompanion — Live Bible Talk Notetaker</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <style>
     :root {
       --bg: #000000;
@@ -703,6 +704,99 @@
       gap: 8px;
       margin-top: 14px;
     }
+
+    .bible-stat-box {
+      background: #08090B;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .bible-stat-main {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .bible-stat-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .bible-pill-ok {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--green-dim);
+      color: var(--green);
+      border: 1px solid #2A4A38;
+      white-space: nowrap;
+    }
+
+    .bible-pill-sample {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--amber-dim);
+      color: var(--amber);
+      border: 1px solid #4A381D;
+      white-space: nowrap;
+    }
+
+    .progress-wrap {
+      margin-top: 10px;
+      background: #08090B;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+    }
+
+    .progress-track {
+      height: 7px;
+      border-radius: 999px;
+      background: #1C1F26;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--amber), var(--green));
+      transition: width 0.15s ease;
+    }
+
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      gap: 8px;
+    }
+
+    .tester-result {
+      margin-top: 8px;
+      background: #07080A;
+      border: 1px solid var(--amber-dim);
+      border-left: 3px solid var(--amber);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #CFCAC0;
+    }
+
+    .top-bar .pill-btn {
+      padding: 5px 8px;
+    }
   </style>
 </head>
 <body>
@@ -715,6 +809,9 @@
         <button id="connectivityBtn" class="pill-btn" type="button" title="Toggle Offline / Hybrid Mode">OFFLINE</button>
       </div>
       <div class="top-actions">
+        <button id="openBibleBtn" class="pill-btn" type="button" title="Offline NWT Bible Library">
+          <span id="bibleDot" class="key-dot"></span> Bible
+        </button>
         <button id="openSettingsBtn" class="pill-btn" type="button" title="Gemini API Key & Settings">
           <span id="apiKeyDot" class="key-dot"></span> AI Key
         </button>
@@ -785,6 +882,7 @@
         <button id="downloadDocBtn" class="secondary-btn" type="button" style="border-radius:12px;">Download .doc (Drive)</button>
       </div>
       <div class="secondary-export-row">
+        <button id="reviewBibleBtn" class="secondary-btn" type="button">NWT Bible</button>
         <button id="reviewSettingsBtn" class="secondary-btn" type="button">Gemini API Key</button>
         <button id="resetSessionBtn" class="secondary-btn" type="button">New Talk</button>
       </div>
@@ -832,6 +930,55 @@
     </div>
   </div>
 
+  <!-- Offline NWT Bible Library Modal -->
+  <div id="bibleModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bibleModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 id="bibleModalTitle" class="modal-title">Offline NWT Bible Library</h2>
+        <button id="closeBibleBtn" class="modal-close" type="button">Close</button>
+      </div>
+
+      <div class="bible-stat-box">
+        <div>
+          <div id="bibleStatMain" class="bible-stat-main">10 sample verses active</div>
+          <div id="bibleStatSub" class="bible-stat-sub">Import your nwt_E.pdf once for all 66 books offline</div>
+        </div>
+        <span id="bibleStatPill" class="bible-pill-sample">SAMPLE</span>
+      </div>
+
+      <input id="bibleFileInput" type="file" accept=".pdf,.json,application/pdf,application/json" class="hidden" />
+      <div class="field-row">
+        <button id="importBibleBtn" class="action-btn solid" type="button" style="flex:1;padding:10px;">Import nwt_E.pdf or .json</button>
+      </div>
+      <p class="modal-hint">Select your <strong>nwt_E.pdf</strong> (all 66 books, ~20 sec on PC) or a previously exported <strong>nwt-bible.json</strong>. Everything is parsed privately in your browser and saved offline on this device.</p>
+
+      <div id="bibleProgressWrap" class="progress-wrap hidden">
+        <div class="progress-label">
+          <span id="bibleProgressText">Reading PDF...</span>
+          <button id="cancelImportBtn" class="verse-toggle" type="button" style="color:#F09C9C;">Cancel</button>
+        </div>
+        <div class="progress-track">
+          <div id="bibleProgressFill" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <div id="bibleImportStatus" class="test-status"></div>
+
+      <div class="modal-footer" style="margin-top:10px;">
+        <button id="exportBibleJsonBtn" class="secondary-btn" type="button" disabled>Export nwt-bible.json</button>
+        <button id="clearBibleBtn" class="secondary-btn" type="button">Clear Bible</button>
+      </div>
+      <p class="modal-hint">Tip for GitHub Pages: After importing <strong>nwt_E.pdf</strong> on PC, tap <strong>Export nwt-bible.json</strong> and upload that file into your <code>talk-companion</code> GitHub repo. Your phone will auto-load the whole NWT Bible offline!</p>
+
+      <label class="field-label" for="verseTestInput">Quick Verse Lookup Tester</label>
+      <div class="field-row">
+        <input id="verseTestInput" class="field-input" type="text" placeholder="e.g. Genesis 1:1, Psalm 83:18, Rev 21:4" />
+        <button id="verseTestBtn" class="modal-close" type="button">Check</button>
+      </div>
+      <div id="verseTestResult" class="tester-result hidden"></div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status"></div>
 
   <script>
@@ -863,23 +1010,80 @@
       };
 
       const BOOKS = [
-        { num: 1, en: 'Genesis', tl: 'Genesis', aliases: ['genesis', 'gen'], tlAliases: [] },
-        { num: 19, en: 'Psalm', tl: 'Awit', aliases: ['psalms', 'psalm', 'ps', 'awit', 'mga awit'], tlAliases: ['awit', 'mga awit'] },
-        { num: 20, en: 'Proverbs', tl: 'Kawikaan', aliases: ['proverbs', 'proverb', 'prov', 'kawikaan', 'kaw'], tlAliases: ['kawikaan', 'kaw'] },
-        { num: 23, en: 'Isaiah', tl: 'Isaias', aliases: ['isaiah', 'isa', 'isaias'], tlAliases: ['isaias'] },
-        { num: 40, en: 'Matthew', tl: 'Mateo', aliases: ['matthew', 'matt', 'mateo', 'mat'], tlAliases: ['mateo', 'mat'] },
-        { num: 43, en: 'John', tl: 'Juan', aliases: ['john', 'juan'], tlAliases: ['juan'] },
-        { num: 45, en: 'Romans', tl: 'Roma', aliases: ['romans', 'rom', 'roma'], tlAliases: ['roma'] },
-        { num: 46, en: '1 Corinthians', tl: '1 Corinto', aliases: ['1 corinthians', 'first corinthians', '1 corinto', 'unang corinto'], tlAliases: ['1 corinto', 'unang corinto'] },
-        { num: 50, en: 'Philippians', tl: 'Filipos', aliases: ['philippians', 'phil', 'filipos', 'fil'], tlAliases: ['filipos', 'fil'] },
-        { num: 55, en: '2 Timothy', tl: '2 Timoteo', aliases: ['2 timothy', 'second timothy', '2 timoteo', 'ikalawang timoteo'], tlAliases: ['2 timoteo', 'ikalawang timoteo'] },
-        { num: 59, en: 'James', tl: 'Santiago', aliases: ['james', 'jas', 'santiago', 'sant'], tlAliases: ['santiago', 'sant'] },
-        { num: 60, en: '1 Peter', tl: '1 Pedro', aliases: ['1 peter', 'first peter', '1 pedro', 'unang pedro'], tlAliases: ['1 pedro', 'unang pedro'] },
-        { num: 66, en: 'Revelation', tl: 'Apocalipsis', aliases: ['revelation', 'rev', 'apocalipsis', 'apoc'], tlAliases: ['apocalipsis', 'apoc'] }
+        { num: 1, en: 'Genesis', tl: 'Genesis', chs: 50, aliases: ['genesis', 'gen'], tlAliases: [], pdfHeaders: ['GENESIS'] },
+        { num: 2, en: 'Exodus', tl: 'Exodo', chs: 40, aliases: ['exodus', 'exod', 'ex', 'exodo'], tlAliases: ['exodo'], pdfHeaders: ['EXODUS'] },
+        { num: 3, en: 'Leviticus', tl: 'Levitico', chs: 27, aliases: ['leviticus', 'lev', 'levitico'], tlAliases: ['levitico'], pdfHeaders: ['LEVITICUS'] },
+        { num: 4, en: 'Numbers', tl: 'Bilang', chs: 36, aliases: ['numbers', 'num', 'bilang', 'bil'], tlAliases: ['bilang', 'bil'], pdfHeaders: ['NUMBERS'] },
+        { num: 5, en: 'Deuteronomy', tl: 'Deuteronomio', chs: 34, aliases: ['deuteronomy', 'deut', 'deuteronomio'], tlAliases: ['deuteronomio'], pdfHeaders: ['DEUTERONOMY'] },
+        { num: 6, en: 'Joshua', tl: 'Josue', chs: 24, aliases: ['joshua', 'josh', 'josue'], tlAliases: ['josue'], pdfHeaders: ['JOSHUA'] },
+        { num: 7, en: 'Judges', tl: 'Hukom', chs: 21, aliases: ['judges', 'judg', 'jg', 'hukom', 'mga hukom'], tlAliases: ['hukom', 'mga hukom'], pdfHeaders: ['JUDGES'] },
+        { num: 8, en: 'Ruth', tl: 'Ruth', chs: 4, aliases: ['ruth'], tlAliases: [], pdfHeaders: ['RUTH'] },
+        { num: 9, en: '1 Samuel', tl: '1 Samuel', chs: 31, aliases: ['1 samuel', '1st samuel', 'first samuel', '1 sam', 'unang samuel'], tlAliases: ['unang samuel'], pdfHeaders: ['1 SAMUEL'] },
+        { num: 10, en: '2 Samuel', tl: '2 Samuel', chs: 24, aliases: ['2 samuel', '2nd samuel', 'second samuel', '2 sam', 'ikalawang samuel'], tlAliases: ['ikalawang samuel'], pdfHeaders: ['2 SAMUEL'] },
+        { num: 11, en: '1 Kings', tl: '1 Hari', chs: 22, aliases: ['1 kings', '1st kings', 'first kings', '1 ki', '1 kgs', '1 hari', 'unang hari'], tlAliases: ['1 hari', 'unang hari'], pdfHeaders: ['1 KINGS'] },
+        { num: 12, en: '2 Kings', tl: '2 Hari', chs: 25, aliases: ['2 kings', '2nd kings', 'second kings', '2 ki', '2 kgs', '2 hari', 'ikalawang hari'], tlAliases: ['2 hari', 'ikalawang hari'], pdfHeaders: ['2 KINGS'] },
+        { num: 13, en: '1 Chronicles', tl: '1 Cronica', chs: 29, aliases: ['1 chronicles', '1st chronicles', 'first chronicles', '1 chron', '1 chr', '1 cronica', 'unang cronica'], tlAliases: ['1 cronica', 'unang cronica'], pdfHeaders: ['1 CHRONICLES'] },
+        { num: 14, en: '2 Chronicles', tl: '2 Cronica', chs: 36, aliases: ['2 chronicles', '2nd chronicles', 'second chronicles', '2 chron', '2 chr', '2 cronica', 'ikalawang cronica'], tlAliases: ['2 cronica', 'ikalawang cronica'], pdfHeaders: ['2 CHRONICLES'] },
+        { num: 15, en: 'Ezra', tl: 'Ezra', chs: 10, aliases: ['ezra'], tlAliases: [], pdfHeaders: ['EZRA'] },
+        { num: 16, en: 'Nehemiah', tl: 'Nehemias', chs: 13, aliases: ['nehemiah', 'neh', 'nehemias'], tlAliases: ['nehemias'], pdfHeaders: ['NEHEMIAH'] },
+        { num: 17, en: 'Esther', tl: 'Esther', chs: 10, aliases: ['esther', 'est', 'ester'], tlAliases: ['ester'], pdfHeaders: ['ESTHER'] },
+        { num: 18, en: 'Job', tl: 'Job', chs: 42, aliases: ['job'], tlAliases: [], pdfHeaders: ['JOB'] },
+        { num: 19, en: 'Psalm', tl: 'Awit', chs: 150, aliases: ['psalms', 'psalm', 'ps', 'awit', 'mga awit'], tlAliases: ['awit', 'mga awit'], pdfHeaders: ['PSALMS', 'PSALM'] },
+        { num: 20, en: 'Proverbs', tl: 'Kawikaan', chs: 31, aliases: ['proverbs', 'proverb', 'prov', 'kawikaan', 'kaw'], tlAliases: ['kawikaan', 'kaw'], pdfHeaders: ['PROVERBS'] },
+        { num: 21, en: 'Ecclesiastes', tl: 'Eclesiastes', chs: 12, aliases: ['ecclesiastes', 'eccl', 'ecc', 'eclesiastes'], tlAliases: ['eclesiastes'], pdfHeaders: ['ECCLESIASTES'] },
+        { num: 22, en: 'Song of Solomon', tl: 'Awit ni Solomon', chs: 8, aliases: ['song of solomon', 'song of songs', 'song', 'ca', 'awit ni solomon'], tlAliases: ['awit ni solomon'], pdfHeaders: ['SONG OF SOLOMON'] },
+        { num: 23, en: 'Isaiah', tl: 'Isaias', chs: 66, aliases: ['isaiah', 'isa', 'isaias'], tlAliases: ['isaias'], pdfHeaders: ['ISAIAH'] },
+        { num: 24, en: 'Jeremiah', tl: 'Jeremias', chs: 52, aliases: ['jeremiah', 'jer', 'jeremias'], tlAliases: ['jeremias'], pdfHeaders: ['JEREMIAH'] },
+        { num: 25, en: 'Lamentations', tl: 'Panaghoy', chs: 5, aliases: ['lamentations', 'lam', 'panaghoy'], tlAliases: ['panaghoy'], pdfHeaders: ['LAMENTATIONS'] },
+        { num: 26, en: 'Ezekiel', tl: 'Ezekiel', chs: 48, aliases: ['ezekiel', 'ezek', 'eze'], tlAliases: [], pdfHeaders: ['EZEKIEL'] },
+        { num: 27, en: 'Daniel', tl: 'Daniel', chs: 12, aliases: ['daniel', 'dan'], tlAliases: [], pdfHeaders: ['DANIEL'] },
+        { num: 28, en: 'Hosea', tl: 'Oseas', chs: 14, aliases: ['hosea', 'hos', 'oseas'], tlAliases: ['oseas'], pdfHeaders: ['HOSEA'] },
+        { num: 29, en: 'Joel', tl: 'Joel', chs: 3, aliases: ['joel'], tlAliases: [], pdfHeaders: ['JOEL'] },
+        { num: 30, en: 'Amos', tl: 'Amos', chs: 9, aliases: ['amos'], tlAliases: [], pdfHeaders: ['AMOS'] },
+        { num: 31, en: 'Obadiah', tl: 'Obadias', chs: 1, singleChapter: true, aliases: ['obadiah', 'obad', 'ob', 'obadias'], tlAliases: ['obadias'], pdfHeaders: ['OBADIAH'] },
+        { num: 32, en: 'Jonah', tl: 'Jonas', chs: 4, aliases: ['jonah', 'jon', 'jonas'], tlAliases: ['jonas'], pdfHeaders: ['JONAH'] },
+        { num: 33, en: 'Micah', tl: 'Mikas', chs: 7, aliases: ['micah', 'mic', 'mikas'], tlAliases: ['mikas'], pdfHeaders: ['MICAH'] },
+        { num: 34, en: 'Nahum', tl: 'Nahum', chs: 3, aliases: ['nahum', 'nah'], tlAliases: [], pdfHeaders: ['NAHUM'] },
+        { num: 35, en: 'Habakkuk', tl: 'Habakuk', chs: 3, aliases: ['habakkuk', 'hab', 'habakuk'], tlAliases: ['habakuk'], pdfHeaders: ['HABAKKUK'] },
+        { num: 36, en: 'Zephaniah', tl: 'Zefanias', chs: 3, aliases: ['zephaniah', 'zeph', 'zep', 'zefanias'], tlAliases: ['zefanias'], pdfHeaders: ['ZEPHANIAH'] },
+        { num: 37, en: 'Haggai', tl: 'Hagai', chs: 2, aliases: ['haggai', 'hag', 'hagai'], tlAliases: ['hagai'], pdfHeaders: ['HAGGAI'] },
+        { num: 38, en: 'Zechariah', tl: 'Zacarias', chs: 14, aliases: ['zechariah', 'zech', 'zec', 'zacarias'], tlAliases: ['zacarias'], pdfHeaders: ['ZECHARIAH'] },
+        { num: 39, en: 'Malachi', tl: 'Malakias', chs: 4, aliases: ['malachi', 'mal', 'malakias'], tlAliases: ['malakias'], pdfHeaders: ['MALACHI'] },
+        { num: 40, en: 'Matthew', tl: 'Mateo', chs: 28, aliases: ['matthew', 'matt', 'mt', 'mateo', 'mat'], tlAliases: ['mateo', 'mat'], pdfHeaders: ['MATTHEW'] },
+        { num: 41, en: 'Mark', tl: 'Marcos', chs: 16, aliases: ['mark', 'mk', 'marcos', 'mar'], tlAliases: ['marcos', 'mar'], pdfHeaders: ['MARK'] },
+        { num: 42, en: 'Luke', tl: 'Lucas', chs: 24, aliases: ['luke', 'lk', 'lu', 'lucas', 'luc'], tlAliases: ['lucas', 'luc'], pdfHeaders: ['LUKE'] },
+        { num: 43, en: 'John', tl: 'Juan', chs: 21, aliases: ['john', 'joh', 'jn', 'juan'], tlAliases: ['juan'], pdfHeaders: ['JOHN'] },
+        { num: 44, en: 'Acts', tl: 'Gawa', chs: 28, aliases: ['acts', 'ac', 'gawa', 'mga gawa'], tlAliases: ['gawa', 'mga gawa'], pdfHeaders: ['ACTS'] },
+        { num: 45, en: 'Romans', tl: 'Roma', chs: 16, aliases: ['romans', 'rom', 'roma'], tlAliases: ['roma'], pdfHeaders: ['ROMANS'] },
+        { num: 46, en: '1 Corinthians', tl: '1 Corinto', chs: 16, aliases: ['1 corinthians', '1st corinthians', 'first corinthians', '1 cor', '1 corinto', 'unang corinto'], tlAliases: ['1 corinto', 'unang corinto'], pdfHeaders: ['1 CORINTHIANS'] },
+        { num: 47, en: '2 Corinthians', tl: '2 Corinto', chs: 13, aliases: ['2 corinthians', '2nd corinthians', 'second corinthians', '2 cor', '2 corinto', 'ikalawang corinto'], tlAliases: ['2 corinto', 'ikalawang corinto'], pdfHeaders: ['2 CORINTHIANS'] },
+        { num: 48, en: 'Galatians', tl: 'Galacia', chs: 6, aliases: ['galatians', 'gal', 'galacia'], tlAliases: ['galacia'], pdfHeaders: ['GALATIANS'] },
+        { num: 49, en: 'Ephesians', tl: 'Efeso', chs: 6, aliases: ['ephesians', 'eph', 'efeso'], tlAliases: ['efeso'], pdfHeaders: ['EPHESIANS'] },
+        { num: 50, en: 'Philippians', tl: 'Filipos', chs: 4, aliases: ['philippians', 'phil', 'php', 'filipos', 'fil'], tlAliases: ['filipos', 'fil'], pdfHeaders: ['PHILIPPIANS'] },
+        { num: 51, en: 'Colossians', tl: 'Colosas', chs: 4, aliases: ['colossians', 'col', 'colosas'], tlAliases: ['colosas'], pdfHeaders: ['COLOSSIANS'] },
+        { num: 52, en: '1 Thessalonians', tl: '1 Tesalonica', chs: 5, aliases: ['1 thessalonians', '1st thessalonians', 'first thessalonians', '1 thess', '1 th', '1 tesalonica', 'unang tesalonica'], tlAliases: ['1 tesalonica', 'unang tesalonica'], pdfHeaders: ['1 THESSALONIANS'] },
+        { num: 53, en: '2 Thessalonians', tl: '2 Tesalonica', chs: 3, aliases: ['2 thessalonians', '2nd thessalonians', 'second thessalonians', '2 thess', '2 th', '2 tesalonica', 'ikalawang tesalonica'], tlAliases: ['2 tesalonica', 'ikalawang tesalonica'], pdfHeaders: ['2 THESSALONIANS'] },
+        { num: 54, en: '1 Timothy', tl: '1 Timoteo', chs: 6, aliases: ['1 timothy', '1st timothy', 'first timothy', '1 tim', '1 ti', '1 timoteo', 'unang timoteo'], tlAliases: ['1 timoteo', 'unang timoteo'], pdfHeaders: ['1 TIMOTHY'] },
+        { num: 55, en: '2 Timothy', tl: '2 Timoteo', chs: 4, aliases: ['2 timothy', '2nd timothy', 'second timothy', '2 tim', '2 ti', '2 timoteo', 'ikalawang timoteo'], tlAliases: ['2 timoteo', 'ikalawang timoteo'], pdfHeaders: ['2 TIMOTHY'] },
+        { num: 56, en: 'Titus', tl: 'Tito', chs: 3, aliases: ['titus', 'tit', 'tito'], tlAliases: ['tito'], pdfHeaders: ['TITUS'] },
+        { num: 57, en: 'Philemon', tl: 'Filemon', chs: 1, singleChapter: true, aliases: ['philemon', 'phm', 'philem', 'filemon'], tlAliases: ['filemon'], pdfHeaders: ['PHILEMON'] },
+        { num: 58, en: 'Hebrews', tl: 'Hebreo', chs: 13, aliases: ['hebrews', 'heb', 'hebreo'], tlAliases: ['hebreo'], pdfHeaders: ['HEBREWS'] },
+        { num: 59, en: 'James', tl: 'Santiago', chs: 5, aliases: ['james', 'jas', 'jam', 'santiago', 'sant'], tlAliases: ['santiago', 'sant'], pdfHeaders: ['JAMES'] },
+        { num: 60, en: '1 Peter', tl: '1 Pedro', chs: 5, aliases: ['1 peter', '1st peter', 'first peter', '1 pet', '1 pe', '1 pedro', 'unang pedro'], tlAliases: ['1 pedro', 'unang pedro'], pdfHeaders: ['1 PETER'] },
+        { num: 61, en: '2 Peter', tl: '2 Pedro', chs: 3, aliases: ['2 peter', '2nd peter', 'second peter', '2 pet', '2 pe', '2 pedro', 'ikalawang pedro'], tlAliases: ['2 pedro', 'ikalawang pedro'], pdfHeaders: ['2 PETER'] },
+        { num: 62, en: '1 John', tl: '1 Juan', chs: 5, aliases: ['1 john', '1st john', 'first john', '1 jn', '1 joh', '1 juan', 'unang juan'], tlAliases: ['1 juan', 'unang juan'], pdfHeaders: ['1 JOHN'] },
+        { num: 63, en: '2 John', tl: '2 Juan', chs: 1, singleChapter: true, aliases: ['2 john', '2nd john', 'second john', '2 jn', '2 joh', '2 juan', 'ikalawang juan'], tlAliases: ['2 juan', 'ikalawang juan'], pdfHeaders: ['2 JOHN'] },
+        { num: 64, en: '3 John', tl: '3 Juan', chs: 1, singleChapter: true, aliases: ['3 john', '3rd john', 'third john', '3 jn', '3 joh', '3 juan', 'ikatlong juan'], tlAliases: ['3 juan', 'ikatlong juan'], pdfHeaders: ['3 JOHN'] },
+        { num: 65, en: 'Jude', tl: 'Judas', chs: 1, singleChapter: true, aliases: ['jude', 'judas'], tlAliases: ['judas'], pdfHeaders: ['JUDE'] },
+        { num: 66, en: 'Revelation', tl: 'Apocalipsis', chs: 22, aliases: ['revelation', 'rev', 'apocalipsis', 'apoc'], tlAliases: ['apocalipsis', 'apoc'], pdfHeaders: ['REVELATION'] }
       ];
 
+      const BOOK_BY_NUM = {};
+      const PDF_HEADER_BOOK_MAP = {};
       const ALIAS_MAP = {};
       BOOKS.forEach(b => {
+        BOOK_BY_NUM[b.num] = b;
+        b.pdfHeaders.forEach(h => { PDF_HEADER_BOOK_MAP[h] = b; });
         b.aliases.forEach(a => {
           ALIAS_MAP[a] = { book: b, lang: b.tlAliases.includes(a) ? 'TL' : 'EN' };
         });
@@ -891,9 +1095,14 @@
         .join('|');
 
       const CITATION_RE = new RegExp(
-        '\\b(' + SORTED_ALIASES + ')\\s+(?:chapter\\s+|kabanata\\s+)?(\\d{1,3})(?:\\s*[:\\.]\\s*|\\s+(?:verses?|talata)\\s+)(\\d{1,3})(?:\\s*[-–to]+\\s*(\\d{1,3}))?\\b',
+        '\\b(' + SORTED_ALIASES + ')\\s+(?:chapter\\s+|kabanata\\s+)?(\\d{1,3})(?:(?:\\s*[:\\.]\\s*|\\s+(?:verses?|talata)\\s+)(\\d{1,3})(?:\\s*[-–to]+\\s*(\\d{1,3}))?)?\\b',
         'gi'
       );
+
+      // Full Imported Offline Bible Store (populated from IndexedDB / nwt_E.pdf / nwt-bible.json)
+      let LOADED_BIBLE_VERSES = null;
+      let bibleMeta = { verseCount: 0, bookCount: 0, sourceName: '', loaded: false };
+      let cancelBibleImport = false;
 
       const DEMO_SEGMENTS = [
         { delay: 1400, text: 'Good morning brothers and sisters. Today we face pressures every day—work, health, and family worries—yet the Bible promises real peace.' },
@@ -980,6 +1189,26 @@
         downloadDocBtn: document.getElementById('downloadDocBtn'),
         resetSessionBtn: document.getElementById('resetSessionBtn'),
         reviewFeed: document.getElementById('reviewFeed'),
+        openBibleBtn: document.getElementById('openBibleBtn'),
+        reviewBibleBtn: document.getElementById('reviewBibleBtn'),
+        bibleDot: document.getElementById('bibleDot'),
+        bibleModal: document.getElementById('bibleModal'),
+        closeBibleBtn: document.getElementById('closeBibleBtn'),
+        bibleStatMain: document.getElementById('bibleStatMain'),
+        bibleStatSub: document.getElementById('bibleStatSub'),
+        bibleStatPill: document.getElementById('bibleStatPill'),
+        bibleFileInput: document.getElementById('bibleFileInput'),
+        importBibleBtn: document.getElementById('importBibleBtn'),
+        bibleProgressWrap: document.getElementById('bibleProgressWrap'),
+        bibleProgressText: document.getElementById('bibleProgressText'),
+        bibleProgressFill: document.getElementById('bibleProgressFill'),
+        cancelImportBtn: document.getElementById('cancelImportBtn'),
+        bibleImportStatus: document.getElementById('bibleImportStatus'),
+        exportBibleJsonBtn: document.getElementById('exportBibleJsonBtn'),
+        clearBibleBtn: document.getElementById('clearBibleBtn'),
+        verseTestInput: document.getElementById('verseTestInput'),
+        verseTestBtn: document.getElementById('verseTestBtn'),
+        verseTestResult: document.getElementById('verseTestResult'),
         toast: document.getElementById('toast')
       };
 
@@ -1099,12 +1328,23 @@
         const end = v2 && v2 > v1 ? v2 : v1;
         const out = [];
         for (let v = v1; v <= end; v++) {
-          const t = NWT_VERSES[bookNum + ':' + ch + ':' + v + ':' + lang]
-            || NWT_VERSES[bookNum + ':' + ch + ':' + v + ':' + (lang === 'TL' ? 'EN' : 'TL')];
+          let t = null;
+          if (lang === 'TL') {
+            t = NWT_VERSES[bookNum + ':' + ch + ':' + v + ':TL']
+              || (LOADED_BIBLE_VERSES && LOADED_BIBLE_VERSES[bookNum + ':' + ch + ':' + v])
+              || NWT_VERSES[bookNum + ':' + ch + ':' + v + ':EN'];
+          } else {
+            t = (LOADED_BIBLE_VERSES && LOADED_BIBLE_VERSES[bookNum + ':' + ch + ':' + v])
+              || NWT_VERSES[bookNum + ':' + ch + ':' + v + ':EN']
+              || NWT_VERSES[bookNum + ':' + ch + ':' + v + ':TL'];
+          }
           if (t) out.push(end > v1 ? v + ' ' + t : t);
         }
         if (out.length) return out.join(' ');
-        return 'Offline NWT text not loaded for this verse yet. Tap WOL to read on wol.jw.org, or import your NWT database in v2.';
+        if (bibleMeta.loaded) {
+          return 'Verse not found in imported PDF. Tap WOL to read on wol.jw.org.';
+        }
+        return 'Offline NWT text not loaded yet. Tap Bible at the top to import nwt_E.pdf, or tap WOL to read online.';
       }
 
       function detectScriptures(text) {
@@ -1116,23 +1356,545 @@
           const alias = m[1].toLowerCase().trim();
           const entry = ALIAS_MAP[alias];
           if (!entry) continue;
-          const ch = parseInt(m[2], 10);
-          const v1 = parseInt(m[3], 10);
-          const v2 = m[4] ? parseInt(m[4], 10) : null;
+          let ch, v1, v2;
+          if (m[3]) {
+            ch = parseInt(m[2], 10);
+            v1 = parseInt(m[3], 10);
+            v2 = m[4] ? parseInt(m[4], 10) : null;
+          } else if (entry.book.singleChapter) {
+            ch = 1;
+            v1 = parseInt(m[2], 10);
+            v2 = null;
+          } else {
+            continue;
+          }
+          if (!ch || !v1 || ch > entry.book.chs || v1 > 176) continue;
           const range = v2 && v2 > v1 ? v1 + '-' + v2 : String(v1);
           const code = entry.book.num + ':' + ch + ':' + range;
           if (seen[code]) continue;
           seen[code] = true;
-          const title = (entry.lang === 'TL' ? entry.book.tl : entry.book.en) + ' ' + ch + ':' + range;
+          const bookLabel = entry.lang === 'TL' ? entry.book.tl : entry.book.en;
+          const title = entry.book.singleChapter
+            ? bookLabel + ' ' + range
+            : bookLabel + ' ' + ch + ':' + range;
           found.push({
             id: code + '_' + Math.random().toString(36).slice(2, 7),
             code: code,
+            bookNum: entry.book.num,
+            ch: ch,
+            v1: v1,
+            v2: v2,
+            lang: entry.lang,
             displayTitle: title,
             verseText: lookupNwtText(entry.book.num, ch, v1, v2, entry.lang),
             wolUrl: buildWolUrl(entry.book.num, ch, v1, v2, entry.lang)
           });
         }
         return found;
+      }
+
+      // --- Offline NWT Bible IndexedDB & PDF.js Importer ---
+      const BIBLE_DB_NAME = 'TalkCompanionBibleDB';
+      const BIBLE_STORE_NAME = 'bibles';
+      const BIBLE_RECORD_KEY = 'nwt_en_full';
+
+      function openBibleDb() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+          const req = indexedDB.open(BIBLE_DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(BIBLE_STORE_NAME)) {
+              db.createObjectStore(BIBLE_STORE_NAME);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function saveBibleToDb(versesObj, metaObj) {
+        try {
+          const db = await openBibleDb();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(BIBLE_STORE_NAME, 'readwrite');
+            tx.objectStore(BIBLE_STORE_NAME).put({ verses: versesObj, meta: metaObj }, BIBLE_RECORD_KEY);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (e) {
+          // Keep in memory even if IndexedDB is blocked
+        }
+      }
+
+      async function loadBibleFromDb() {
+        try {
+          const db = await openBibleDb();
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(BIBLE_STORE_NAME, 'readonly');
+            const req = tx.objectStore(BIBLE_STORE_NAME).get(BIBLE_RECORD_KEY);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+          });
+        } catch (e) {
+          return null;
+        }
+      }
+
+      async function clearBibleFromDb() {
+        try {
+          const db = await openBibleDb();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(BIBLE_STORE_NAME, 'readwrite');
+            tx.objectStore(BIBLE_STORE_NAME).delete(BIBLE_RECORD_KEY);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (e) {}
+      }
+
+      function countBooksInMap(versesObj) {
+        const books = {};
+        const keys = Object.keys(versesObj);
+        for (let i = 0; i < keys.length; i++) {
+          const b = keys[i].split(':')[0];
+          books[b] = true;
+        }
+        return Object.keys(books).length;
+      }
+
+      function refreshLoadedVersesInOutline() {
+        let updated = false;
+        state.sections.forEach(sec => {
+          sec.points.forEach(pt => {
+            pt.scriptures.forEach(sc => {
+              const parts = sc.code.split(':');
+              if (parts.length === 3) {
+                const bNum = parseInt(parts[0], 10);
+                const ch = parseInt(parts[1], 10);
+                const vr = parts[2].split('-');
+                const v1 = parseInt(vr[0], 10);
+                const v2 = vr[1] ? parseInt(vr[1], 10) : null;
+                const fresh = lookupNwtText(bNum, ch, v1, v2, sc.lang || 'EN');
+                if (fresh !== sc.verseText) {
+                  sc.verseText = fresh;
+                  updated = true;
+                }
+              }
+            });
+          });
+        });
+        if (updated) {
+          saveState();
+          renderOutlineFeed();
+          if (state.view === 'review') renderReviewFeed();
+        }
+      }
+
+      function updateBibleUiStatus() {
+        if (el.bibleDot) {
+          el.bibleDot.classList.toggle('ready', !!bibleMeta.loaded);
+        }
+        if (el.bibleStatMain) {
+          if (bibleMeta.loaded) {
+            el.bibleStatMain.textContent = bibleMeta.verseCount.toLocaleString() + ' verses • ' + bibleMeta.bookCount + ' books';
+            el.bibleStatSub.textContent = 'Offline ready on this device (' + (bibleMeta.sourceName || 'NWT English') + ')';
+            el.bibleStatPill.textContent = 'OFFLINE READY';
+            el.bibleStatPill.className = 'bible-pill-ok';
+            el.exportBibleJsonBtn.disabled = false;
+          } else {
+            el.bibleStatMain.textContent = '10 sample verses active';
+            el.bibleStatSub.textContent = 'Import your nwt_E.pdf once for all 66 books offline';
+            el.bibleStatPill.textContent = 'SAMPLE';
+            el.bibleStatPill.className = 'bible-pill-sample';
+            el.exportBibleJsonBtn.disabled = true;
+          }
+        }
+      }
+
+      async function initOfflineBible() {
+        const stored = await loadBibleFromDb();
+        if (stored && stored.verses && Object.keys(stored.verses).length > 50) {
+          LOADED_BIBLE_VERSES = stored.verses;
+          bibleMeta = stored.meta || {
+            verseCount: Object.keys(stored.verses).length,
+            bookCount: countBooksInMap(stored.verses),
+            sourceName: 'Saved NWT',
+            loaded: true
+          };
+          bibleMeta.loaded = true;
+          updateBibleUiStatus();
+          refreshLoadedVersesInOutline();
+          return;
+        }
+        // Auto-load ./nwt-bible.json if hosted alongside index.html (e.g. GitHub Pages)
+        if (location.protocol === 'https:' || location.protocol === 'http:') {
+          try {
+            const resp = await fetch('./nwt-bible.json', { cache: 'no-cache' });
+            if (resp.ok) {
+              const data = await resp.json();
+              const verses = (data && data.verses && typeof data.verses === 'object') ? data.verses : data;
+              const vCount = Object.keys(verses || {}).length;
+              if (vCount > 100) {
+                LOADED_BIBLE_VERSES = verses;
+                bibleMeta = {
+                  verseCount: vCount,
+                  bookCount: countBooksInMap(verses),
+                  sourceName: 'nwt-bible.json (auto-loaded)',
+                  loaded: true
+                };
+                await saveBibleToDb(verses, bibleMeta);
+                updateBibleUiStatus();
+                refreshLoadedVersesInOutline();
+                showToast('Loaded full NWT Bible (' + vCount.toLocaleString() + ' verses) offline!');
+              }
+            }
+          } catch (e) {
+            // Optional file not hosted yet; stay quietly in sample mode
+          }
+        }
+        updateBibleUiStatus();
+      }
+
+      function parseHeaderForBook(headerText) {
+        const clean = headerText.replace(/\s+/g, ' ').trim().toUpperCase();
+        if (!clean || /OUTLINE OF CONTENTS|TABLE OF THE BOOKS|BIBLE WORDS INDEX|GLOSSARY|APPENDIX|INTRODUCTION|FOREWORD|NAMES AND ORDER/.test(clean)) {
+          return null;
+        }
+        // Try matching known PDF headers (longest first)
+        const keys = Object.keys(PDF_HEADER_BOOK_MAP).sort((a, b) => b.length - a.length);
+        for (let i = 0; i < keys.length; i++) {
+          const hk = keys[i];
+          const re = new RegExp('^' + hk.replace(/\s+/g, '\\s+') + '\\s+(\\d{1,3})(?:\\s*[:.]\\s*(\\d{1,3}))?');
+          const m = clean.match(re);
+          if (m) {
+            const book = PDF_HEADER_BOOK_MAP[hk];
+            if (book.singleChapter && !m[2]) {
+              return { book: book, ch: 1, v: parseInt(m[1], 10) };
+            }
+            if (m[2]) {
+              return { book: book, ch: parseInt(m[1], 10), v: parseInt(m[2], 10) };
+            }
+          }
+        }
+        return null;
+      }
+
+      function cleanVerseText(str) {
+        return str
+          .replace(/(\w)-\s+(\w)/g, '$1$2')
+          .replace(/[*+#]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function groupColumnLines(items, bodySize) {
+        if (!items.length) return [];
+        items.sort((a, b) => (b.y - a.y) || (a.x - b.x));
+        const lines = [];
+        const tol = Math.max(3.5, bodySize * 0.45);
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i];
+          const last = lines[lines.length - 1];
+          if (last && Math.abs(last.y - it.y) <= tol) {
+            last.items.push(it);
+          } else {
+            lines.push({ y: it.y, items: [it] });
+          }
+        }
+        lines.forEach(line => line.items.sort((a, b) => a.x - b.x));
+        return lines;
+      }
+
+      async function importNwtPdfFile(file) {
+        if (!window.pdfjsLib) {
+          el.bibleImportStatus.textContent = 'PDF reader library is still loading or offline. Connect briefly to parse nwt_E.pdf (or import nwt-bible.json offline).';
+          el.bibleImportStatus.className = 'test-status err';
+          return;
+        }
+        cancelBibleImport = false;
+        el.importBibleBtn.disabled = true;
+        el.bibleProgressWrap.classList.remove('hidden');
+        el.bibleProgressFill.style.width = '2%';
+        el.bibleProgressText.textContent = 'Opening ' + file.name + '...';
+        el.bibleImportStatus.textContent = '';
+
+        try {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          const buf = await file.arrayBuffer();
+          const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+          const totalPages = pdf.numPages;
+
+          const verses = {};
+          let curBook = null;
+          let curCh = 0;
+          let curV = 0;
+          let verseCount = 0;
+          let startedBible = false;
+
+          function appendText(bNum, ch, v, chunk) {
+            if (!bNum || !ch || !v || !chunk) return;
+            const key = bNum + ':' + ch + ':' + v;
+            if (!verses[key]) {
+              verses[key] = chunk;
+              verseCount++;
+            } else {
+              verses[key] += ' ' + chunk;
+            }
+          }
+
+          for (let p = 1; p <= totalPages; p++) {
+            if (cancelBibleImport) {
+              el.bibleImportStatus.textContent = 'Import cancelled.';
+              el.bibleImportStatus.className = 'test-status';
+              return;
+            }
+
+            if (p % 10 === 0 || p === totalPages) {
+              const pct = Math.round((p / totalPages) * 100);
+              el.bibleProgressFill.style.width = pct + '%';
+              el.bibleProgressText.textContent = 'Page ' + p + ' / ' + totalPages + ' • ' + verseCount.toLocaleString() + ' verses';
+              await new Promise(r => setTimeout(r, 0));
+            }
+
+            const page = await pdf.getPage(p);
+            const vp = page.getViewport({ scale: 1.0 });
+            const W = vp.width;
+            const H = vp.height;
+            const tc = await page.getTextContent();
+            const rawItems = tc.items || [];
+            if (!rawItems.length) continue;
+
+            const topItems = [];
+            const bodyCandidates = [];
+            const sizes = [];
+
+            for (let i = 0; i < rawItems.length; i++) {
+              const it = rawItems[i];
+              const str = (it.str || '').trim();
+              if (!str) continue;
+              const tr = it.transform || [10, 0, 0, 10, 0, 0];
+              const x = tr[4];
+              const y = tr[5];
+              const h = Math.hypot(tr[0], tr[1]) || Math.abs(tr[3]) || 9;
+              if (y > H * 0.895) {
+                topItems.push({ str, x, y, h });
+              } else if (y > H * 0.055) {
+                bodyCandidates.push({ str, x, y, h });
+                if (str.length >= 3 && h >= 6.5 && h <= 14) sizes.push(h);
+              }
+            }
+
+            topItems.sort((a, b) => a.x - b.x);
+            const headerStr = topItems.map(i => i.str).join(' ');
+            const headerInfo = parseHeaderForBook(headerStr);
+
+            if (!headerInfo) {
+              // Skip front matter, Outline of Contents pages, and back matter (Index/Glossary/Appendices)
+              if (startedBible && /TABLE OF THE BOOKS|BIBLE WORDS INDEX|GLOSSARY|APPENDIX/i.test(headerStr)) {
+                break;
+              }
+              continue;
+            }
+
+            startedBible = true;
+            if (!curBook || curBook.num !== headerInfo.book.num) {
+              curBook = headerInfo.book;
+              curCh = headerInfo.ch;
+              curV = headerInfo.v;
+            } else if (headerInfo.ch > curCh) {
+              // Keep smooth continuation unless we jumped ahead
+              if (headerInfo.ch > curCh + 1) {
+                curCh = headerInfo.ch;
+                curV = headerInfo.v;
+              }
+            }
+
+            sizes.sort((a, b) => a - b);
+            const bodySize = sizes.length ? sizes[Math.floor(sizes.length * 0.5)] : 9.5;
+
+            // Filter out center cross-ref gutter and small bottom footnote lines
+            const leftCol = [];
+            const rightCol = [];
+            for (let i = 0; i < bodyCandidates.length; i++) {
+              const it = bodyCandidates[i];
+              // Skip center marginal cross-references
+              if (it.x > W * 0.43 && it.x < W * 0.57 && it.h < bodySize * 0.88) continue;
+              // Skip small bottom footnote block
+              if (it.y < H * 0.24 && it.h < bodySize * 0.83) continue;
+              // Skip isolated tiny footnote letters (*, +, #, a, b, c)
+              if (it.h < bodySize * 0.74 && !/^\d{1,3}$/.test(it.str)) continue;
+              if (it.x < W * 0.49) leftCol.push(it);
+              else rightCol.push(it);
+            }
+
+            const orderedLines = groupColumnLines(leftCol, bodySize).concat(groupColumnLines(rightCol, bodySize));
+            for (let li = 0; li < orderedLines.length; li++) {
+              const line = orderedLines[li];
+              for (let ii = 0; ii < line.items.length; ii++) {
+                const tok = line.items[ii];
+                const s = tok.str;
+                // Skip huge book title banners (all caps non-digits)
+                if (tok.h >= bodySize * 1.45 && !/^\d{1,3}$/.test(s)) continue;
+
+                // Large drop-cap chapter number (e.g. 1, 2, 37)
+                if (tok.h >= bodySize * 1.42 && /^\d{1,3}$/.test(s)) {
+                  const chNum = parseInt(s, 10);
+                  if (chNum >= 1 && chNum <= curBook.chs && (chNum === curCh + 1 || chNum === 1 || Math.abs(chNum - headerInfo.ch) <= 3)) {
+                    curCh = chNum;
+                    curV = 1;
+                    continue;
+                  }
+                }
+
+                // Standalone verse number token
+                if (/^\d{1,3}$/.test(s)) {
+                  const vNum = parseInt(s, 10);
+                  if (vNum === curV + 1 || (vNum === curV + 2 && curV > 0) || (curBook.singleChapter && vNum === 1 && curV === 0)) {
+                    curV = vNum;
+                    continue;
+                  }
+                }
+
+                // Leading verse number fused with text (e.g., "2 Now the earth...")
+                const leadMatch = s.match(/^(\d{1,3})\s+(.+)$/);
+                if (leadMatch) {
+                  const vNum = parseInt(leadMatch[1], 10);
+                  if (vNum === curV + 1 || (vNum === curV + 2 && curV > 0)) {
+                    curV = vNum;
+                    appendText(curBook.num, curCh, curV, leadMatch[2]);
+                    continue;
+                  }
+                }
+
+                // Inline verse numbers mid-string (rare in PDF.js, e.g. "...earth. 2 Now...")
+                if (curV > 0) {
+                  const nextStr = String(curV + 1);
+                  const inlineRe = new RegExp('^(.*?)\\s+' + nextStr + '\\s+(.+)$');
+                  const im = s.match(inlineRe);
+                  if (im && im[1].length > 3) {
+                    appendText(curBook.num, curCh, curV, im[1]);
+                    curV = curV + 1;
+                    appendText(curBook.num, curCh, curV, im[2]);
+                    continue;
+                  }
+                }
+
+                appendText(curBook.num, curCh, curV, s);
+              }
+            }
+          }
+
+          // Final cleanup of all verse strings
+          const cleaned = {};
+          const keys = Object.keys(verses);
+          for (let i = 0; i < keys.length; i++) {
+            const k = keys[i];
+            const val = cleanVerseText(verses[k]);
+            if (val) cleaned[k] = val;
+          }
+
+          const finalCount = Object.keys(cleaned).length;
+          const finalBooks = countBooksInMap(cleaned);
+          if (finalCount < 100) {
+            throw new Error('Could not extract verses from this PDF. Make sure it is the complete English nwt_E.pdf.');
+          }
+
+          LOADED_BIBLE_VERSES = cleaned;
+          bibleMeta = {
+            verseCount: finalCount,
+            bookCount: finalBooks,
+            sourceName: file.name,
+            loaded: true
+          };
+          await saveBibleToDb(cleaned, bibleMeta);
+          updateBibleUiStatus();
+          refreshLoadedVersesInOutline();
+          el.bibleProgressFill.style.width = '100%';
+          el.bibleProgressText.textContent = 'Done! ' + finalCount.toLocaleString() + ' verses across ' + finalBooks + ' books.';
+          el.bibleImportStatus.textContent = 'Saved offline! Every verse now pops up automatically during talks.';
+          el.bibleImportStatus.className = 'test-status ok';
+          showToast('Imported ' + finalCount.toLocaleString() + ' NWT verses offline!');
+        } catch (err) {
+          el.bibleImportStatus.textContent = 'Import failed: ' + (err && err.message ? err.message : 'Unknown error');
+          el.bibleImportStatus.className = 'test-status err';
+        } finally {
+          el.importBibleBtn.disabled = false;
+        }
+      }
+
+      async function importBibleJsonFile(file) {
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          const verses = (parsed && parsed.verses && typeof parsed.verses === 'object') ? parsed.verses : parsed;
+          const vCount = Object.keys(verses || {}).length;
+          if (vCount < 100) throw new Error('This JSON file does not contain valid NWT verse keys.');
+          LOADED_BIBLE_VERSES = verses;
+          bibleMeta = {
+            verseCount: vCount,
+            bookCount: countBooksInMap(verses),
+            sourceName: file.name,
+            loaded: true
+          };
+          await saveBibleToDb(verses, bibleMeta);
+          updateBibleUiStatus();
+          refreshLoadedVersesInOutline();
+          el.bibleImportStatus.textContent = 'Loaded ' + vCount.toLocaleString() + ' verses offline from ' + file.name + '!';
+          el.bibleImportStatus.className = 'test-status ok';
+          showToast('Offline NWT Bible loaded (' + vCount.toLocaleString() + ' verses)');
+        } catch (err) {
+          el.bibleImportStatus.textContent = 'JSON import failed: ' + (err && err.message ? err.message : 'Invalid file');
+          el.bibleImportStatus.className = 'test-status err';
+        }
+      }
+
+      function exportBibleJson() {
+        if (!LOADED_BIBLE_VERSES || !bibleMeta.loaded) return;
+        const payload = {
+          edition: 'NWT 2013 English',
+          lang: 'EN',
+          bookCount: bibleMeta.bookCount,
+          verseCount: bibleMeta.verseCount,
+          verses: LOADED_BIBLE_VERSES
+        };
+        const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'nwt-bible.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Downloaded nwt-bible.json — upload to GitHub for phone auto-load!');
+      }
+
+      function runVerseTester() {
+        const q = el.verseTestInput.value.trim();
+        if (!q) return;
+        const matches = detectScriptures(q);
+        if (!matches.length) {
+          el.verseTestResult.innerHTML = 'No verse reference recognized. Try <strong>Genesis 1:1</strong>, <strong>Psalm 83:18</strong>, or <strong>Revelation 21:4</strong>.';
+          el.verseTestResult.classList.remove('hidden');
+          return;
+        }
+        el.verseTestResult.innerHTML = matches.map(sc =>
+          '<div style="margin-bottom:6px;"><strong style="color:var(--amber);">' + escapeHtml(sc.displayTitle) + '</strong> ' +
+          '<a class="wol-link" href="' + sc.wolUrl + '" target="_blank" rel="noopener noreferrer" style="float:right;">WOL ↗</a>' +
+          '<div style="margin-top:3px;">' + escapeHtml(sc.verseText) + '</div></div>'
+        ).join('');
+        el.verseTestResult.classList.remove('hidden');
+      }
+
+      function openBibleModal() {
+        updateBibleUiStatus();
+        el.bibleModal.classList.remove('hidden');
+      }
+
+      function closeBibleModal() {
+        el.bibleModal.classList.add('hidden');
       }
 
       // --- Live Outline Engine ---
@@ -1894,9 +2656,50 @@
         if (state.view === 'review') renderReviewFeed();
       });
 
+      // Offline NWT Bible Modal Listeners
+      el.openBibleBtn.addEventListener('click', openBibleModal);
+      el.reviewBibleBtn.addEventListener('click', openBibleModal);
+      el.closeBibleBtn.addEventListener('click', closeBibleModal);
+      el.bibleModal.addEventListener('click', (e) => {
+        if (e.target === el.bibleModal) closeBibleModal();
+      });
+      el.importBibleBtn.addEventListener('click', () => {
+        el.bibleFileInput.value = '';
+        el.bibleFileInput.click();
+      });
+      el.bibleFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (file.name.toLowerCase().endsWith('.json')) {
+          importBibleJsonFile(file);
+        } else {
+          importNwtPdfFile(file);
+        }
+      });
+      el.cancelImportBtn.addEventListener('click', () => {
+        cancelBibleImport = true;
+      });
+      el.exportBibleJsonBtn.addEventListener('click', exportBibleJson);
+      el.clearBibleBtn.addEventListener('click', async () => {
+        LOADED_BIBLE_VERSES = null;
+        bibleMeta = { verseCount: 0, bookCount: 0, sourceName: '', loaded: false };
+        await clearBibleFromDb();
+        el.bibleProgressWrap.classList.add('hidden');
+        el.bibleImportStatus.textContent = 'Cleared imported Bible. Reverted to 10 sample verses.';
+        el.bibleImportStatus.className = 'test-status';
+        updateBibleUiStatus();
+        refreshLoadedVersesInOutline();
+        showToast('Cleared imported Bible');
+      });
+      el.verseTestBtn.addEventListener('click', runVerseTester);
+      el.verseTestInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') runVerseTester();
+      });
+
       // Init
       loadState();
       renderAll();
+      initOfflineBible();
     })();
   </script>
 </body>
